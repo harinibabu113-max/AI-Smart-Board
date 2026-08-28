@@ -1,0 +1,93 @@
+/* ============================================================
+   Toast Notification Component Styles
+   ============================================================ */
+.toast-container {
+  position: fixed;
+  bottom: 1.5rem;
+  right: 1.5rem;
+  z-index: 999;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  pointer-events: none;
+  max-width: 340px;
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: var(--radius-lg);
+  background: var(--board-surface);
+  border: 1px solid var(--board-border);
+  box-shadow: var(--shadow-lg);
+  pointer-events: all;
+  animation: toast-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  transition: opacity var(--transition-base);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.toast--exiting {
+  animation: toast-out 0.3s ease forwards;
+}
+
+/* Toast variants */
+.toast--success { border-left: 3px solid var(--accent-green); }
+.toast--error   { border-left: 3px solid var(--accent-red); }
+.toast--info    { border-left: 3px solid var(--accent-blue); }
+.toast--warning { border-left: 3px solid var(--accent-amber); }
+
+.toast__icon {
+  font-size: 1.1rem;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.toast__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.toast__title {
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--chalk-primary);
+  line-height: 1.3;
+  margin-bottom: 0.15rem;
+}
+
+.toast__message {
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  color: var(--chalk-dim);
+  line-height: 1.4;
+}
+
+.toast__close {
+  background: none;
+  border: none;
+  color: var(--chalk-dim);
+  cursor: pointer;
+  font-size: 0.9rem;
+  padding: 0;
+  flex-shrink: 0;
+  transition: color var(--transition-fast);
+  line-height: 1;
+  margin-top: 1px;
+}
+
+.toast__close:hover {
+  color: var(--chalk-primary);
+}
+
+@media (max-width: 480px) {
+  .toast-container {
+    bottom: 1rem;
+    right: 0.75rem;
+    left: 0.75rem;
+    max-width: unset;
+  }
+}
