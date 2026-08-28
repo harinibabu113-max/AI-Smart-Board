@@ -1,0 +1,131 @@
+/* ============================================================
+   BoardPage Styles
+   ============================================================ */
+
+.board-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--board-deep);
+  transition: background var(--t-slow);
+}
+
+/* ---- Top Bar ---- */
+.board-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1rem;
+  background: rgba(19, 31, 20, 0.92);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--board-border);
+  flex-shrink: 0;
+  gap: 0.75rem;
+  transition: background var(--t-slow), border-color var(--t-slow);
+}
+
+[data-theme="light"] .board-topbar {
+  background: rgba(205, 199, 184, 0.92);
+}
+
+.board-topbar__left,
+.board-topbar__right {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.board-topbar__brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-left: 0.25rem;
+}
+
+.board-topbar__session {
+  font-family: var(--font-ui);
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--chalk-secondary);
+  letter-spacing: 0.01em;
+}
+
+/* Override icon-btn border color for board context */
+.board-page .icon-btn {
+  border-color: var(--board-border);
+  color: var(--chalk-dim);
+}
+.board-page .icon-btn:hover {
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+/* ---- Workspace (board + input) ---- */
+.board-page__workspace {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* ---- Text Input Zone ---- */
+.board-input-zone {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.6rem 1rem;
+  background: rgba(0,0,0,0.18);
+  border-top: 1px solid var(--board-border);
+  flex-shrink: 0;
+}
+
+[data-theme="light"] .board-input-zone {
+  background: rgba(255,255,255,0.08);
+}
+
+.board-input-zone__icon {
+  color: var(--chalk-dim);
+  flex-shrink: 0;
+}
+
+.board-input-zone__input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-family: var(--font-chalk);
+  font-size: 1rem;
+  color: var(--chalk-primary);
+  caret-color: var(--accent);
+  min-width: 0;
+}
+
+.board-input-zone__input::placeholder {
+  color: var(--chalk-dim);
+  opacity: 0.55;
+}
+
+/* ---- Footer ---- */
+.board-footer {
+  text-align: center;
+  padding: 0.65rem 1rem;
+  border-top: 1px solid var(--board-border);
+  font-family: var(--font-ui);
+  font-size: 0.72rem;
+  color: var(--chalk-dim);
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+/* ============================================================
+   Responsive
+   ============================================================ */
+@media (max-width: 600px) {
+  .board-topbar { height: 48px; padding: 0 0.75rem; }
+  .board-input-zone { padding: 0.5rem 0.75rem; }
+}

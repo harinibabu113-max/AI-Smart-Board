@@ -1,91 +1,13 @@
 /* ============================================================
-   App Layout Styles
+   App — root layout
+   App.jsx now delegates all layout and styling to individual
+   page components (LandingPage, Dashboard, BoardPage).
+   This file retains only truly global app-level overrides.
    ============================================================ */
-.app {
+
+/* The root <> fragment fills the viewport */
+#root {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--board-deep);
-  transition: background var(--transition-slow);
-}
-
-/* ---- Main layout grid ---- */
-.app-main {
-  flex: 1;
-  display: grid;
-  grid-template-columns: 1fr;
-  grid-template-rows: 1fr auto auto;
-  gap: 0;
-  padding: 0;
-}
-
-/* ---- Bottom Controls Zone ---- */
-.controls-zone {
-  padding: 0 1.5rem 1.5rem;
-  max-width: 1400px;
-  width: 100%;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
-
-/* ---- Keyboard Demo Area (for testing placeholder text) ---- */
-.demo-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.85rem 1.25rem;
-  background: rgba(74, 222, 128, 0.06);
-  border: 1px dashed rgba(74, 222, 128, 0.25);
-  border-radius: var(--radius-lg);
-}
-
-.demo-bar__label {
-  font-family: var(--font-ui);
-  font-size: 0.78rem;
-  color: var(--chalk-dim);
-  flex-shrink: 0;
-}
-
-.demo-bar__input {
-  flex: 1;
-  background: transparent;
-  border: none;
-  outline: none;
-  font-family: var(--font-chalk);
-  font-size: 1rem;
-  color: var(--chalk-primary);
-  caret-color: var(--accent-green);
-}
-
-.demo-bar__input::placeholder {
-  color: var(--chalk-dim);
-  opacity: 0.6;
-}
-
-/* ---- Footer ---- */
-.app-footer {
-  text-align: center;
-  padding: 1rem 1.5rem;
-  border-top: 1px solid var(--board-border);
-  font-family: var(--font-ui);
-  font-size: 0.72rem;
-  color: var(--chalk-dim);
-  letter-spacing: 0.04em;
-  transition: border-color var(--transition-slow);
-}
-
-.app-footer a {
-  color: var(--accent-green);
-  text-decoration: none;
-  font-weight: 500;
-}
-.app-footer a:hover { text-decoration: underline; }
-
-/* ============================================================
-   Responsive
-   ============================================================ */
-@media (max-width: 768px) {
-  .controls-zone { padding: 0 1rem 1rem; }
 }

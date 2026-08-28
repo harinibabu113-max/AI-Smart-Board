@@ -1,204 +1,22 @@
 /* ============================================================
-   MicControl Component Styles
+   MicControl — retired as standalone panel.
+   Kept as minimal stub; recording state is now handled
+   inline in Blackboard's toolbar.
    ============================================================ */
-.mic-panel {
-  background: var(--board-surface);
-  border: 1px solid var(--board-border);
-  border-radius: var(--radius-xl);
-  padding: 1.5rem 1.75rem;
-  display: flex;
-  align-items: center;
-  gap: 1.5rem;
-  box-shadow: var(--shadow-md);
-  transition: all var(--transition-slow);
-  position: relative;
-  overflow: hidden;
-}
 
-/* Glow effect when recording */
-.mic-panel--recording {
-  border-color: rgba(248, 113, 113, 0.5);
-  box-shadow: var(--shadow-md), var(--shadow-glow-red);
-}
-
-/* Glow effect when listening */
-.mic-panel--active {
-  border-color: rgba(74, 222, 128, 0.4);
-  box-shadow: var(--shadow-md), var(--shadow-glow-green);
-}
-
-/* Animated background sweep when active */
-.mic-panel--recording::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(248, 113, 113, 0.06) 50%,
-    transparent 100%
-  );
-  background-size: 200% 100%;
-  animation: shimmer 2s linear infinite;
-}
-
-/* ---- Mic Button ---- */
-.mic-btn-wrapper {
-  position: relative;
-  flex-shrink: 0;
-}
-
-/* Pulse ring */
-.mic-btn-wrapper__ring {
-  position: absolute;
-  inset: -6px;
-  border-radius: 50%;
-  border: 2px solid var(--accent-red);
-  opacity: 0;
-  pointer-events: none;
-}
-
-.mic-btn-wrapper--recording .mic-btn-wrapper__ring {
-  animation: pulse-ring 1.2s ease-out infinite;
-  opacity: 1;
-}
-
-.mic-btn {
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  border: none;
-  cursor: pointer;
-  font-size: 1.8rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all var(--transition-bounce);
-  position: relative;
-  z-index: 1;
-  flex-shrink: 0;
-}
-
-.mic-btn--idle {
-  background: var(--grad-primary);
-  box-shadow: var(--shadow-md), var(--shadow-glow-green);
-  color: #0d1f0d;
-}
-
-.mic-btn--idle:hover {
-  transform: scale(1.08);
-  box-shadow: var(--shadow-lg), 0 0 30px rgba(74, 222, 128, 0.4);
-}
-
-.mic-btn--recording {
-  background: var(--grad-danger);
-  box-shadow: var(--shadow-md), var(--shadow-glow-red);
-  animation: mic-pulse 1s ease infinite;
-}
-
-.mic-btn--recording:hover {
-  transform: scale(1.05);
-}
-
-.mic-btn:active {
-  transform: scale(0.95) !important;
-}
-
-/* ---- Mic Info Section ---- */
-.mic-info {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  min-width: 0;
-}
-
-.mic-info__status {
-  font-family: var(--font-ui);
-  font-size: 0.8rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--chalk-dim);
-  transition: color var(--transition-base);
-}
-
-.mic-info__status--recording { color: var(--accent-red); }
-.mic-info__status--active    { color: var(--accent-green); }
-
-.mic-info__label {
-  font-family: var(--font-chalk);
-  font-size: clamp(1rem, 2.5vw, 1.3rem);
-  font-weight: 700;
-  color: var(--chalk-primary);
-  line-height: 1.2;
-  transition: color var(--transition-base);
-}
-
-.mic-info__hint {
-  font-family: var(--font-ui);
-  font-size: 0.76rem;
-  color: var(--chalk-dim);
-  line-height: 1.4;
-}
-
-/* ---- Waveform Visualizer (placeholder bars) ---- */
+/* Waveform bars (used inside Blackboard toolbar) */
 .waveform {
   display: flex;
   align-items: center;
-  gap: 3px;
-  height: 32px;
-  flex-shrink: 0;
+  gap: 2px;
+  height: 14px;
 }
 
 .waveform__bar {
-  width: 4px;
-  background: var(--accent-green);
-  border-radius: 2px;
-  transition: height var(--transition-fast);
-  opacity: 0.7;
-}
-
-/* Animated bars when recording */
-.waveform--active .waveform__bar:nth-child(1)  { animation: wave 0.9s ease-in-out infinite; }
-.waveform--active .waveform__bar:nth-child(2)  { animation: wave 0.9s ease-in-out 0.08s infinite; }
-.waveform--active .waveform__bar:nth-child(3)  { animation: wave 0.9s ease-in-out 0.16s infinite; }
-.waveform--active .waveform__bar:nth-child(4)  { animation: wave 0.9s ease-in-out 0.24s infinite; }
-.waveform--active .waveform__bar:nth-child(5)  { animation: wave 0.9s ease-in-out 0.32s infinite; }
-.waveform--active .waveform__bar:nth-child(6)  { animation: wave 0.9s ease-in-out 0.40s infinite; }
-.waveform--active .waveform__bar:nth-child(7)  { animation: wave 0.9s ease-in-out 0.48s infinite; }
-.waveform--active .waveform__bar:nth-child(8)  { animation: wave 0.9s ease-in-out 0.56s infinite; }
-
-.waveform--recording .waveform__bar { background: var(--accent-red); }
-
-@keyframes wave {
-  0%, 100% { height: 6px;  opacity: 0.5; }
-  50%       { height: 28px; opacity: 1;   }
-}
-
-/* Idle bars */
-.waveform:not(.waveform--active):not(.waveform--recording) .waveform__bar {
-  height: 6px;
-  opacity: 0.3;
-}
-
-/* ---- Quick Action Buttons ---- */
-.mic-panel__actions {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  flex-shrink: 0;
-}
-
-/* ============================================================
-   Responsive
-   ============================================================ */
-@media (max-width: 640px) {
-  .mic-panel {
-    flex-wrap: wrap;
-    padding: 1.25rem;
-    gap: 1rem;
-  }
-  .mic-panel__actions { flex-direction: row; }
-  .waveform { display: none; }
+  width: 2px;
+  height: 100%;
+  background: currentColor;
+  border-radius: 1px;
+  animation: wave 0.8s ease-in-out infinite;
+  transform-origin: bottom;
 }

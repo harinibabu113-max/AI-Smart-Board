@@ -16,23 +16,28 @@ function NoteCard({ note, onDelete }) {
     >
       <p className="note-card__text">{note.text}</p>
       <footer className="note-card__footer">
-        <span className="note-card__time">🕐 {timeStr}</span>
+        <span className="note-card__time">{timeStr}</span>
         <div className="note-card__actions">
           <button
             className="note-card__action-btn"
-            aria-label="Copy note"
-            title="Copy note"
+            aria-label="Copy note to clipboard"
+            title="Copy"
             onClick={() => navigator.clipboard?.writeText(note.text)}
           >
-            📋
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" width="13" height="13" aria-hidden="true">
+              <rect x="5" y="5" width="9" height="9" rx="1" />
+              <path d="M5 5V3a1 1 0 00-1-1H3a1 1 0 00-1 1v9a1 1 0 001 1h2" />
+            </svg>
           </button>
           <button
-            className="note-card__action-btn"
+            className="note-card__action-btn note-card__action-btn--delete"
             aria-label="Delete note"
-            title="Delete note"
+            title="Delete"
             onClick={() => onDelete(note.id)}
           >
-            🗑️
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" width="13" height="13" aria-hidden="true">
+              <path d="M2 4h12M5 4V3a1 1 0 011-1h4a1 1 0 011 1v1M6 7v5M10 7v5M3 4l1 9a1 1 0 001 1h6a1 1 0 001-1l1-9" />
+            </svg>
           </button>
         </div>
       </footer>
@@ -44,39 +49,34 @@ function NoteCard({ note, onDelete }) {
  * SavedNotes — panel displaying all saved session notes.
  *
  * Props:
- *  - notes   : Array<{ id, text, savedAt }>
- *  - onDelete: (id) => void
+ *  - notes     : Array<{ id, text, savedAt }>
+ *  - onDelete  : (id) => void
  *  - onClearAll: () => void
  */
 export default function SavedNotes({ notes = [], onDelete, onClearAll }) {
   return (
     <section className="notes-panel" aria-label="Saved notes">
-      <div className="notes-panel__header">
-        <h2 className="notes-panel__title">
-          📌 Saved Notes
-          {notes.length > 0 && (
-            <span className="notes-panel__count">{notes.length}</span>
-          )}
-        </h2>
-        {notes.length > 0 && (
+      {notes.length > 0 && (
+        <div className="notes-panel__header">
           <button
             id="clear-notes-btn"
-            className="btn btn--ghost btn--sm"
+            className="btn btn--danger btn--sm"
             onClick={onClearAll}
             aria-label="Clear all saved notes"
           >
-            🗑 Clear All
+            Clear All
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {notes.length === 0 ? (
         <div className="notes-empty" aria-label="No saved notes yet">
-          <span className="notes-empty__icon">📋</span>
-          <p className="notes-empty__text">No notes saved yet.</p>
-          <p className="notes-empty__text" style={{ fontSize: '0.85rem', opacity: 0.65 }}>
-            Notes you save will appear here.
-          </p>
+          <svg className="notes-empty__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
+            <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2" />
+            <rect x="9" y="3" width="6" height="4" rx="1" />
+          </svg>
+          <p className="notes-empty__title">No notes yet</p>
+          <p className="notes-empty__sub">Notes saved from the board will appear here.</p>
         </div>
       ) : (
         <div className="notes-grid" role="list">

@@ -2,77 +2,75 @@
    AI Smart Board — Global Design System
    ============================================================ */
 
-/* --- Google Fonts are loaded via index.html --- */
-
 /* ============================================================
    CSS Custom Properties (Design Tokens)
    ============================================================ */
 :root {
-  /* Blackboard theme (default) */
-  --board-bg: #1a2e1a;
-  --board-surface: #1e331e;
-  --board-deep: #152415;
-  --board-border: #2d4a2d;
-  --chalk-primary: #f0ece0;
-  --chalk-secondary: #d4cdb8;
-  --chalk-dim: #a09880;
-  --chalk-accent: #e8f4e8;
+  /* ---- App Shell ---- */
+  --shell-bg:        #0f1a0f;
+  --shell-surface:   #162016;
+  --shell-border:    #243324;
+  --shell-text:      #d6d0c4;
+  --shell-text-muted:#8a8478;
 
-  /* Accent Colors */
-  --accent-green: #4ade80;
-  --accent-green-dark: #22c55e;
-  --accent-teal: #2dd4bf;
-  --accent-blue: #60a5fa;
-  --accent-amber: #fbbf24;
-  --accent-red: #f87171;
-  --accent-purple: #a78bfa;
+  /* ---- Chalkboard Surface ---- */
+  --board-bg:        #19301a;
+  --board-surface:   #1c331d;
+  --board-deep:      #131f14;
+  --board-border:    #2a422b;
+  --chalk-primary:   #ede8dc;
+  --chalk-secondary: #cfc9b5;
+  --chalk-dim:       #958f7e;
 
-  /* Gradients */
-  --grad-primary: linear-gradient(135deg, #4ade80 0%, #2dd4bf 100%);
-  --grad-danger: linear-gradient(135deg, #f87171 0%, #fb923c 100%);
-  --grad-amber: linear-gradient(135deg, #fbbf24 0%, #f97316 100%);
-  --grad-purple: linear-gradient(135deg, #a78bfa 0%, #60a5fa 100%);
-  --grad-board: linear-gradient(160deg, #1e351e 0%, #152415 50%, #1a2e1a 100%);
+  /* ---- Accent ---- */
+  --accent:          #5a9e6f;
+  --accent-dim:      rgba(90, 158, 111, 0.18);
+  --accent-border:   rgba(90, 158, 111, 0.35);
+  --accent-hover:    #6dbf85;
+  --accent-red:      #c0544a;
+  --accent-amber:    #c49a3a;
 
-  /* Layout */
-  --radius-sm: 8px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
-  --radius-xl: 28px;
+  /* ---- Landing / Dashboard surface ---- */
+  --page-bg:         #111b11;
+  --page-surface:    #172018;
+  --page-card:       #1d2a1e;
+  --page-border:     #263326;
+  --page-text:       #d4cfc3;
+  --page-text-muted: #7a7870;
+
+  /* ---- Typography ---- */
+  --font-heading: 'Source Serif 4', Georgia, serif;
+  --font-chalk:   'Kalam', 'Caveat', cursive;
+  --font-ui:      'Inter', system-ui, sans-serif;
+  --font-board:   'Caveat', 'Kalam', cursive;
+
+  /* ---- Radii ---- */
+  --radius-xs:   4px;
+  --radius-sm:   6px;
+  --radius-md:   10px;
+  --radius-lg:   14px;
   --radius-full: 9999px;
 
-  /* Shadows */
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 4px 20px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 8px 40px rgba(0, 0, 0, 0.55);
-  --shadow-glow-green: 0 0 20px rgba(74, 222, 128, 0.25);
-  --shadow-glow-teal: 0 0 20px rgba(45, 212, 191, 0.25);
-  --shadow-glow-red: 0 0 20px rgba(248, 113, 113, 0.35);
+  /* ---- Shadows ---- */
+  --shadow-sm:   0 1px 4px rgba(0,0,0,0.4);
+  --shadow-md:   0 3px 14px rgba(0,0,0,0.5);
+  --shadow-lg:   0 6px 28px rgba(0,0,0,0.6);
 
-  /* Typography */
-  --font-chalk: 'Kalam', 'Caveat', cursive;
-  --font-ui: 'Inter', system-ui, sans-serif;
-  --font-board: 'Caveat', 'Kalam', cursive;
-
-  /* Transitions */
-  --transition-fast: 150ms ease;
-  --transition-base: 280ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-slow: 500ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-bounce: 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* ---- Transitions ---- */
+  --t-fast:   120ms ease;
+  --t-base:   220ms ease;
+  --t-slow:   380ms ease;
 }
 
-/* Light Board Theme Override */
+/* Light board override */
 [data-theme="light"] {
-  --board-bg: #e8e4d8;
-  --board-surface: #ede9dd;
-  --board-deep: #ddd8ca;
-  --board-border: #c8c2b0;
-  --chalk-primary: #1a1a1a;
-  --chalk-secondary: #3a3a3a;
-  --chalk-dim: #6a6a6a;
-  --chalk-accent: #1a2e1a;
-  --shadow-glow-green: 0 0 20px rgba(34, 197, 94, 0.2);
-  --grad-board: linear-gradient(160deg, #ede9dd 0%, #ddd8ca 50%, #e8e4d8 100%);
+  --board-bg:        #dbd5c5;
+  --board-surface:   #e2ddd0;
+  --board-deep:      #cdc7b8;
+  --board-border:    #b8b2a2;
+  --chalk-primary:   #151a15;
+  --chalk-secondary: #2e3a2e;
+  --chalk-dim:       #5e5e52;
 }
 
 /* ============================================================
@@ -91,12 +89,12 @@ html {
 
 body {
   font-family: var(--font-ui);
-  background: var(--board-deep);
-  color: var(--chalk-primary);
+  background: var(--page-bg);
+  color: var(--page-text);
   min-height: 100vh;
   overflow-x: hidden;
-  transition: background var(--transition-slow), color var(--transition-slow);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 #root {
@@ -106,7 +104,7 @@ body {
 }
 
 /* ============================================================
-   Chalk Texture Overlay
+   Chalk Texture Noise
    ============================================================ */
 .chalk-texture::before {
   content: '';
@@ -125,32 +123,114 @@ body {
    ============================================================ */
 .sr-only {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+  clip: rect(0,0,0,0);
   white-space: nowrap;
   border-width: 0;
 }
 
 .fade-in {
-  animation: fadeIn var(--transition-slow) ease forwards;
+  animation: fadeIn var(--t-slow) ease forwards;
 }
 
-.slide-up {
-  animation: slideUp var(--transition-slow) ease forwards;
+/* ============================================================
+   Shared Button System
+   ============================================================ */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.55rem 1.1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-family: var(--font-ui);
+  font-size: 0.83rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast), box-shadow var(--t-fast);
+  white-space: nowrap;
+  user-select: none;
+  text-decoration: none;
 }
 
-.chalk-text {
-  font-family: var(--font-chalk);
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn--primary {
+  background: var(--accent);
+  color: #0a1a0a;
+  border-color: var(--accent);
+}
+.btn--primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  box-shadow: 0 2px 10px rgba(90,158,111,0.3);
+}
+
+.btn--ghost {
+  background: transparent;
+  color: var(--chalk-secondary);
+  border-color: var(--board-border);
+}
+.btn--ghost:hover:not(:disabled) {
+  background: rgba(255,255,255,0.05);
+  border-color: var(--accent-border);
   color: var(--chalk-primary);
 }
 
-.board-text {
-  font-family: var(--font-board);
-  color: var(--chalk-primary);
+.btn--danger {
+  background: transparent;
+  color: var(--accent-red);
+  border-color: rgba(192,84,74,0.35);
+}
+.btn--danger:hover:not(:disabled) {
+  background: rgba(192,84,74,0.12);
+}
+
+.btn--sm {
+  padding: 0.38rem 0.85rem;
+  font-size: 0.78rem;
+}
+
+.btn--lg {
+  padding: 0.75rem 1.6rem;
+  font-size: 0.9rem;
+  border-radius: var(--radius-md);
+}
+
+/* Icon button (square) */
+.icon-btn {
+  width: 36px; height: 36px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--page-border);
+  background: transparent;
+  color: var(--page-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+  flex-shrink: 0;
+}
+.icon-btn:hover {
+  background: rgba(255,255,255,0.05);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+.icon-btn--active {
+  background: var(--accent-dim);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+.icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 /* ============================================================
@@ -162,73 +242,45 @@ body {
 }
 
 @keyframes slideUp {
-  from { opacity: 0; transform: translateY(20px); }
+  from { opacity: 0; transform: translateY(16px); }
   to   { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes slideDown {
-  from { opacity: 0; transform: translateY(-16px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes pulse-ring {
-  0%   { transform: scale(1); opacity: 0.8; }
-  60%  { transform: scale(1.5); opacity: 0; }
-  100% { transform: scale(1.5); opacity: 0; }
-}
-
-@keyframes mic-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.6); }
-  50%       { box-shadow: 0 0 0 12px rgba(248, 113, 113, 0); }
 }
 
 @keyframes chalk-write {
-  from { opacity: 0; letter-spacing: -2px; }
-  to   { opacity: 1; letter-spacing: normal; }
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
 
 @keyframes toast-in {
-  from { opacity: 0; transform: translateX(120%); }
+  from { opacity: 0; transform: translateX(110%); }
   to   { opacity: 1; transform: translateX(0); }
 }
 
 @keyframes toast-out {
   from { opacity: 1; transform: translateX(0); }
-  to   { opacity: 0; transform: translateX(120%); }
+  to   { opacity: 0; transform: translateX(110%); }
 }
 
-@keyframes shimmer {
-  0%   { background-position: -200% center; }
-  100% { background-position:  200% center; }
+@keyframes pulse-ring {
+  0%   { transform: scale(1); opacity: 0.7; }
+  70%  { transform: scale(1.55); opacity: 0; }
+  100% { transform: scale(1.55); opacity: 0; }
 }
 
-@keyframes float {
-  0%, 100% { transform: translateY(0px); }
-  50%       { transform: translateY(-6px); }
-}
-
-/* ============================================================
-   Scrollbar Styling
-   ============================================================ */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: var(--board-deep);
-}
-::-webkit-scrollbar-thumb {
-  background: var(--board-border);
-  border-radius: var(--radius-full);
-}
-::-webkit-scrollbar-thumb:hover {
-  background: var(--chalk-dim);
+@keyframes wave {
+  0%, 100% { transform: scaleY(0.3); }
+  50%       { transform: scaleY(1); }
 }
 
 /* ============================================================
-   Selection
+   Scrollbar
    ============================================================ */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: var(--shell-bg); }
+::-webkit-scrollbar-thumb { background: var(--shell-border); border-radius: var(--radius-full); }
+::-webkit-scrollbar-thumb:hover { background: var(--shell-text-muted); }
+
 ::selection {
-  background: rgba(74, 222, 128, 0.3);
+  background: rgba(90, 158, 111, 0.28);
   color: var(--chalk-primary);
 }

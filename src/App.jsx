@@ -1,44 +1,32 @@
 import { useState, useCallback } from 'react';
-import './App.css';
 
-import Header      from './Header';
-import Blackboard  from './Blackboard';
-import MicControl  from './MicControl';
-import SavedNotes  from './SavedNotes';
+import LandingPage   from './LandingPage';
+import Dashboard     from './Dashboard';
+import BoardPage     from './BoardPage';
 import ToastContainer from './Toast';
 
 /* Unique ID helper */
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
 /**
- * App — root component, owns global state.
+ * App — root component and page controller.
  *
- * State:
- *  - theme         : 'dark' | 'light'
- *  - micStatus     : 'idle' | 'active' | 'recording'
- *  - boardText     : string
- *  - savedNotes    : Array<{ id, text, savedAt }>
- *  - toasts        : Array<{ id, type, title, message, duration }>
+ * Page state: 'landing' | 'dashboard' | 'board'
+ *
+ * Global state:
+ *  - theme      : 'dark' | 'light'
+ *  - micStatus  : 'idle' | 'recording'
+ *  - boardText  : string
+ *  - savedNotes : Array<{ id, text, savedAt }>
+ *  - toasts     : Array<{ id, type, title?, message, duration? }>
  */
 export default function App() {
+  const [page,       setPage]       = useState('landing');
   const [theme,      setTheme]      = useState('dark');
   const [micStatus,  setMicStatus]  = useState('idle');
   const [boardText,  setBoardText]  = useState('');
   const [savedNotes, setSavedNotes] = useState([]);
   const [toasts,     setToasts]     = useState([]);
-
-  /* ---- Theme ---- */
-  const handleToggleTheme = useCallback(() => {
-    setTheme(t => {
-      const next = t === 'dark' ? 'light' : 'dark';
-      addToast({
-        type: 'info',
-        message: `Switched to ${next} board`,
-        duration: 2500,
-      });
-      return next;
-    });
-  }, []);
 
   /* ---- Toast helpers ---- */
   const addToast = useCallback((opts) => {
@@ -50,24 +38,33 @@ export default function App() {
     setToasts(prev => prev.filter(t => t.id !== id));
   }, []);
 
-  /* ---- Mic toggle (UI only — voice recognition not implemented) ---- */
+  /* ---- Navigation ---- */
+  const goToLanding   = useCallback(() => setPage('landing'),   []);
+  const goToDashboard = useCallback(() => setPage('dashboard'), []);
+  const goToBoard     = useCallback(() => setPage('board'),     []);
+
+  /* ---- Theme ---- */
+  const handleToggleTheme = useCallback(() => {
+    setTheme(t => {
+      const next = t === 'dark' ? 'light' : 'dark';
+      addToast({ type: 'info', message: `Switched to ${next} board.`, duration: 2000 });
+      return next;
+    });
+  }, [addToast]);
+
+  /* ---- Mic toggle (UI only) ---- */
   const handleToggleMic = useCallback(() => {
     setMicStatus(prev => {
       if (prev === 'idle') {
         addToast({
           type: 'info',
           title: 'Voice Recognition',
-          message: 'Microphone control is ready. Voice recognition will be added soon.',
+          message: 'Microphone is ready. Voice transcription will be available soon.',
           duration: 4000,
         });
-        return 'recording'; // UI demo: goes to recording state
+        return 'recording';
       }
-      // Simulate end of recording → idle
-      addToast({
-        type: 'success',
-        message: 'Recording stopped.',
-        duration: 3000,
-      });
+      addToast({ type: 'info', message: 'Recording stopped.', duration: 2500 });
       return 'idle';
     });
   }, [addToast]);
@@ -78,11 +75,6 @@ export default function App() {
     addToast({ type: 'info', message: 'Board erased.', duration: 2000 });
   }, [addToast]);
 
-  /* ---- Demo: type text via input bar ---- */
-  const handleDemoInput = useCallback((e) => {
-    setBoardText(e.target.value);
-  }, []);
-
   /* ---- Saved Notes ---- */
   const handleSaveNote = useCallback(() => {
     if (!boardText.trim()) return;
@@ -90,7 +82,7 @@ export default function App() {
       { id: uid(), text: boardText.trim(), savedAt: Date.now() },
       ...prev,
     ]);
-    addToast({ type: 'success', title: 'Note Saved', message: 'Your note has been saved!', duration: 3000 });
+    addToast({ type: 'success', title: 'Note Saved', message: 'Your note has been saved to the dashboard.', duration: 3000 });
   }, [boardText, addToast]);
 
   const handleDeleteNote = useCallback((id) => {
@@ -102,78 +94,51 @@ export default function App() {
     addToast({ type: 'info', message: 'All notes cleared.', duration: 2000 });
   }, [addToast]);
 
+  /* ---- AI Tools placeholder ---- */
+  const handleRequestAI = useCallback(() => {
+    addToast({
+      type: 'warning',
+      title: 'Coming Soon',
+      message: 'AI summarisation will be available in a future update.',
+      duration: 4000,
+    });
+  }, [addToast]);
+
+  /* ---- Render page ---- */
   return (
-    <div className="app" data-theme={theme}>
-      {/* ── Header ── */}
-      <Header
-        theme={theme}
-        onToggleTheme={handleToggleTheme}
-        micStatus={micStatus}
-      />
-
-      {/* ── Main ── */}
-      <main className="app-main" id="main-content">
-        {/* Blackboard surface */}
-        <Blackboard
-          transcribedText={boardText}
-          onClear={handleClearBoard}
+    <>
+      {page === 'landing' && (
+        <LandingPage
+          onEnter={goToDashboard}
         />
+      )}
 
-        {/* Bottom control zone */}
-        <div className="controls-zone">
-          {/* Mic Control Panel */}
-          <MicControl
-            micStatus={micStatus}
-            onToggleMic={handleToggleMic}
-            onRequestAI={() =>
-              addToast({ type: 'warning', title: 'Coming Soon', message: 'AI processing will be available in a future update.', duration: 4000 })
-            }
-            onSaveNote={handleSaveNote}
-          />
+      {page === 'dashboard' && (
+        <Dashboard
+          savedNotes={savedNotes}
+          onNewBoard={goToBoard}
+          onDeleteNote={handleDeleteNote}
+          onClearNotes={handleClearNotes}
+          onRequestAI={handleRequestAI}
+        />
+      )}
 
-          {/* Demo Input Bar (type to preview chalk text) */}
-          <div className="demo-bar" role="search" aria-label="Demo: type text to preview on the board">
-            <span className="demo-bar__label" aria-hidden="true">✏️ Preview text:</span>
-            <input
-              id="demo-input"
-              className="demo-bar__input"
-              type="text"
-              value={boardText}
-              onChange={handleDemoInput}
-              placeholder="Type here to preview chalk writing on the board…"
-              aria-label="Type text to preview on the blackboard"
-              autoComplete="off"
-              spellCheck="false"
-            />
-            <button
-              id="demo-save-btn"
-              className="btn btn--primary btn--sm"
-              onClick={handleSaveNote}
-              disabled={!boardText.trim()}
-              aria-label="Save current board text as a note"
-            >
-              📌 Save
-            </button>
-          </div>
+      {page === 'board' && (
+        <BoardPage
+          boardText={boardText}
+          setBoardText={setBoardText}
+          micStatus={micStatus}
+          theme={theme}
+          onToggleMic={handleToggleMic}
+          onToggleTheme={handleToggleTheme}
+          onClear={handleClearBoard}
+          onSaveNote={handleSaveNote}
+          onGoBack={goToDashboard}
+        />
+      )}
 
-          {/* Saved Notes Panel */}
-          <SavedNotes
-            notes={savedNotes}
-            onDelete={handleDeleteNote}
-            onClearAll={handleClearNotes}
-          />
-        </div>
-      </main>
-
-      {/* ── Footer ── */}
-      <footer className="app-footer" role="contentinfo">
-        AI Smart Board &nbsp;·&nbsp; Digital Classroom &nbsp;·&nbsp;
-        Built with React + Vite &nbsp;·&nbsp;
-        <span style={{ opacity: 0.55 }}>Voice AI coming soon ✨</span>
-      </footer>
-
-      {/* ── Toast Notifications ── */}
+      {/* Toast notifications are global across all pages */}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-    </div>
+    </>
   );
 }
