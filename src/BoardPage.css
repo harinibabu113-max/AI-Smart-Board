@@ -65,6 +65,55 @@
   color: var(--accent);
 }
 
+/* ---- Teacher info pill in topbar ---- */
+.board-topbar__teacher {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: var(--accent-dim);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-full);
+  padding: 0.25rem 0.5rem 0.25rem 0.6rem;
+}
+
+.board-topbar__teacher-email {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-family: var(--font-ui);
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--accent);
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-topbar__teacher .icon-btn {
+  width: 22px;
+  height: 22px;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  opacity: 0.7;
+  flex-shrink: 0;
+}
+
+.board-topbar__teacher .icon-btn:hover {
+  opacity: 1;
+  background: rgba(90, 158, 111, 0.12);
+  border: none;
+  color: var(--accent);
+}
+
+@media (max-width: 480px) {
+  .board-topbar__teacher-email {
+    max-width: 80px;
+  }
+}
+
+
 /* ---- Workspace (board + input) ---- */
 .board-page__workspace {
   flex: 1;

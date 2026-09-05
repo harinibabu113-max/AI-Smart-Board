@@ -1,8 +1,8 @@
 import { useState, useCallback } from 'react';
 
-import LandingPage   from './LandingPage';
-import Dashboard     from './Dashboard';
-import BoardPage     from './BoardPage';
+import LandingPage    from './LandingPage';
+import TeacherLogin   from './TeacherLogin';
+import AppShell       from './AppShell';
 import ToastContainer from './Toast';
 
 /* Unique ID helper */
@@ -11,7 +11,10 @@ const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 /**
  * App — root component and page controller.
  *
- * Page state: 'landing' | 'dashboard' | 'board'
+ * Page state: 'landing' | 'teacher-login' | 'dashboard' | 'board'
+ *
+ * Auth state:
+ *  - teacherEmail : string | null   — set after teacher login
  *
  * Global state:
  *  - theme      : 'dark' | 'light'
@@ -21,12 +24,13 @@ const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
  *  - toasts     : Array<{ id, type, title?, message, duration? }>
  */
 export default function App() {
-  const [page,       setPage]       = useState('landing');
-  const [theme,      setTheme]      = useState('dark');
-  const [micStatus,  setMicStatus]  = useState('idle');
-  const [boardText,  setBoardText]  = useState('');
-  const [savedNotes, setSavedNotes] = useState([]);
-  const [toasts,     setToasts]     = useState([]);
+  const [page,         setPage]         = useState('landing');
+  const [teacherEmail, setTeacherEmail] = useState(null);
+  const [theme,        setTheme]        = useState('dark');
+  const [micStatus,    setMicStatus]    = useState('idle');
+  const [boardText,    setBoardText]    = useState('');
+  const [savedNotes,   setSavedNotes]   = useState([]);
+  const [toasts,       setToasts]       = useState([]);
 
   /* ---- Toast helpers ---- */
   const addToast = useCallback((opts) => {
@@ -39,9 +43,30 @@ export default function App() {
   }, []);
 
   /* ---- Navigation ---- */
-  const goToLanding   = useCallback(() => setPage('landing'),   []);
-  const goToDashboard = useCallback(() => setPage('dashboard'), []);
-  const goToBoard     = useCallback(() => setPage('board'),     []);
+  const goToLanding      = useCallback(() => setPage('landing'),       []);
+  const goToTeacherLogin = useCallback(() => setPage('teacher-login'), []);
+  const goToDashboard    = useCallback(() => setPage('dashboard'),     []);
+  const goToBoard        = useCallback(() => setPage('board'),         []);
+
+  /* ---- Teacher Auth ---- */
+  const handleTeacherLogin = useCallback((email) => {
+    setTeacherEmail(email);
+    goToBoard();                // "Enter Smart Board" goes directly to the board
+    addToast({
+      type: 'success',
+      title: 'Signed In',
+      message: `Welcome, ${email}. Your board session is ready.`,
+      duration: 4000,
+    });
+  }, [goToBoard, addToast]);
+
+  const handleTeacherLogout = useCallback(() => {
+    setTeacherEmail(null);
+    setBoardText('');
+    setMicStatus('idle');
+    setPage('landing');
+    addToast({ type: 'info', message: 'You have been signed out.', duration: 2500 });
+  }, [addToast]);
 
   /* ---- Theme ---- */
   const handleToggleTheme = useCallback(() => {
@@ -109,22 +134,19 @@ export default function App() {
     <>
       {page === 'landing' && (
         <LandingPage
-          onEnter={goToDashboard}
+          onEnterTeacherLogin={goToTeacherLogin}
         />
       )}
 
-      {page === 'dashboard' && (
-        <Dashboard
-          savedNotes={savedNotes}
-          onNewBoard={goToBoard}
-          onDeleteNote={handleDeleteNote}
-          onClearNotes={handleClearNotes}
-          onRequestAI={handleRequestAI}
+      {page === 'teacher-login' && (
+        <TeacherLogin
+          onLoginSuccess={handleTeacherLogin}
+          onBack={goToLanding}
         />
       )}
 
-      {page === 'board' && (
-        <BoardPage
+      {(page === 'board' || page === 'dashboard' || page === 'app') && (
+        <AppShell
           boardText={boardText}
           setBoardText={setBoardText}
           micStatus={micStatus}
@@ -133,7 +155,12 @@ export default function App() {
           onToggleTheme={handleToggleTheme}
           onClear={handleClearBoard}
           onSaveNote={handleSaveNote}
-          onGoBack={goToDashboard}
+          savedNotes={savedNotes}
+          onDeleteNote={handleDeleteNote}
+          onClearNotes={handleClearNotes}
+          teacherEmail={teacherEmail}
+          onLogout={handleTeacherLogout}
+          initialSection={page === 'dashboard' ? 'overview' : 'board'}
         />
       )}
 

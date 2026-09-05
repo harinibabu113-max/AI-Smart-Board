@@ -2,12 +2,12 @@ import './LandingPage.css';
 
 /**
  * LandingPage — entry point of the application.
- * Introduces AI Smart Board and routes to the Dashboard.
+ * Introduces AI Smart Board and provides role-based login routing.
  *
  * Props:
- *  - onEnter : () => void  — navigates to the dashboard
+ *  - onEnterTeacherLogin : () => void  — navigates to the teacher login page
  */
-export default function LandingPage({ onEnter }) {
+export default function LandingPage({ onEnterTeacherLogin }) {
   return (
     <div className="landing">
       {/* ── Header ── */}
@@ -20,8 +20,8 @@ export default function LandingPage({ onEnter }) {
           </svg>
           <span className="landing-header__name">AI Smart Board</span>
         </div>
-        <button className="btn btn--ghost btn--sm" onClick={onEnter} id="landing-enter-btn">
-          Open Dashboard
+        <button className="btn btn--ghost btn--sm" onClick={onEnterTeacherLogin} id="landing-teacher-login-btn">
+          Teacher Login
         </button>
       </header>
 
@@ -40,16 +40,19 @@ export default function LandingPage({ onEnter }) {
           <div className="landing-hero__actions">
             <button
               className="btn btn--primary btn--lg"
-              onClick={onEnter}
+              onClick={onEnterTeacherLogin}
               id="landing-cta-btn"
-              aria-label="Enter the AI Smart Board dashboard"
+              aria-label="Go to Teacher Login"
             >
-              Enter Smart Board
               <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" className="btn-arrow">
-                <path fillRule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clipRule="evenodd" />
+                <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
               </svg>
+              Teacher Login
             </button>
           </div>
+          <p className="landing-hero__role-note">
+            Students access the board via a separate student link.
+          </p>
         </section>
 
         {/* ── Board Preview ── */}

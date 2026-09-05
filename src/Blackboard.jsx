@@ -1,7 +1,8 @@
+import { useState, useRef, useEffect, useCallback } from 'react';
 import './Blackboard.css';
 
 /**
- * Blackboard — the main writing surface.
+ * Blackboard — the main writing & drawing surface.
  * Fills the available workspace height.
  *
  * Props:
@@ -10,6 +11,8 @@ import './Blackboard.css';
  *  - onClear         : () => void
  *  - onSaveNote      : () => void
  *  - onToggleMic     : () => void
+ *  - editMode        : boolean
+ *  - onToggleEdit    : () => void
  */
 export default function Blackboard({
   transcribedText = '',
@@ -17,18 +20,149 @@ export default function Blackboard({
   onClear,
   onSaveNote,
   onToggleMic,
+  editMode = false,
+  onToggleEdit,
 }) {
+  const canvasRef = useRef(null);
+  const isDrawingRef = useRef(false);
+  const lastPosRef = useRef({ x: 0, y: 0 });
+  const [hasStrokes, setHasStrokes] = useState(false);
+
   const hasText = transcribedText.trim().length > 0;
   const isRecording = micStatus === 'recording';
+  const canErase = hasText || hasStrokes;
 
+  /* ---- Copy text handler ---- */
   const handleCopy = () => {
     if (hasText) navigator.clipboard?.writeText(transcribedText);
   };
 
+  /* ---- Erase text & drawing handler ---- */
+  const handleEraseAll = () => {
+    if (canvasRef.current) {
+      const canvas = canvasRef.current;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    setHasStrokes(false);
+    if (onClear) onClear();
+  };
+
+  /* ---- Canvas resize & DPI scaling ---- */
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const resizeCanvas = () => {
+      const parent = canvas.parentElement;
+      if (!parent) return;
+
+      const rect = parent.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+
+      // Save previous content before resize if any
+      let backup = null;
+      if (canvas.width > 0 && canvas.height > 0) {
+        backup = document.createElement('canvas');
+        backup.width = canvas.width;
+        backup.height = canvas.height;
+        const bCtx = backup.getContext('2d');
+        bCtx.drawImage(canvas, 0, 0);
+      }
+
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      canvas.style.width = `${rect.width}px`;
+      canvas.style.height = `${rect.height}px`;
+
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      // Restore previous content
+      if (backup) {
+        ctx.drawImage(backup, 0, 0, rect.width, rect.height);
+      }
+    };
+
+    resizeCanvas();
+
+    const ro = new ResizeObserver(resizeCanvas);
+    if (canvas.parentElement) {
+      ro.observe(canvas.parentElement);
+    }
+
+    return () => ro.disconnect();
+  }, []);
+
+  /* ---- Pointer / Stylus Drawing Handlers ---- */
+  const getPointerPos = (e) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return { x: 0, y: 0 };
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+    };
+  };
+
+  const handlePointerDown = useCallback((e) => {
+    if (!editMode) return;
+    // Capture pointer so drawing continues smoothly even if pointer moves fast
+    e.target.setPointerCapture?.(e.pointerId);
+
+    const pos = getPointerPos(e);
+    isDrawingRef.current = true;
+    lastPosRef.current = pos;
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+
+    ctx.strokeStyle = '#ffffff'; // White strokes strictly
+    ctx.lineWidth = 3.5;         // Single fixed width
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    ctx.beginPath();
+    ctx.moveTo(pos.x, pos.y);
+    ctx.lineTo(pos.x + 0.1, pos.y + 0.1);
+    ctx.stroke();
+
+    setHasStrokes(true);
+  }, [editMode]);
+
+  const handlePointerMove = useCallback((e) => {
+    if (!isDrawingRef.current || !editMode) return;
+
+    const pos = getPointerPos(e);
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    ctx.beginPath();
+    ctx.moveTo(lastPosRef.current.x, lastPosRef.current.y);
+    ctx.lineTo(pos.x, pos.y);
+    ctx.stroke();
+
+    lastPosRef.current = pos;
+  }, [editMode]);
+
+  const handlePointerUp = useCallback((e) => {
+    if (isDrawingRef.current) {
+      isDrawingRef.current = false;
+      e.target.releasePointerCapture?.(e.pointerId);
+    }
+  }, []);
+
   return (
     <div className="blackboard-wrapper">
       <div
-        className="blackboard"
+        className={`blackboard${editMode ? ' blackboard--edit-mode' : ''}`}
         id="board"
         role="region"
         aria-label="Digital blackboard surface"
@@ -38,6 +172,33 @@ export default function Blackboard({
         {/* Ruled lines */}
         <div className="blackboard__lines" aria-hidden="true" />
 
+        {/* ── Freehand Canvas for Stylus / Touch Drawing ── */}
+        <canvas
+          ref={canvasRef}
+          className="blackboard__canvas"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          onPointerLeave={handlePointerUp}
+          aria-label="Stylus drawing canvas"
+        />
+
+        {/* ── Edit Mode Banner Indicator ── */}
+        {editMode && (
+          <div className="board-edit-banner" role="status" aria-live="polite">
+            <span className="board-edit-banner__dot" aria-hidden="true" />
+            <span>Stylus Mode Active — Draw directly on the board</span>
+            <button
+              className="board-edit-banner__exit-btn"
+              onClick={onToggleEdit}
+              aria-label="Exit stylus edit mode"
+            >
+              Exit Edit
+            </button>
+          </div>
+        )}
+
         {/* ── Board Toolbar ── */}
         <div className="board-toolbar" role="toolbar" aria-label="Board tools">
           <div className="board-toolbar__left">
@@ -46,7 +207,7 @@ export default function Blackboard({
                 <rect x="1" y="2" width="14" height="10" rx="1" />
                 <path d="M5 12v2M11 12v2M4 14h8" />
               </svg>
-              Session
+              Session Board
             </span>
           </div>
 
@@ -66,7 +227,6 @@ export default function Blackboard({
                     <rect x="3" y="3" width="10" height="10" rx="1" />
                   </svg>
                   <span>Stop</span>
-                  {/* Waveform indicator */}
                   <span className="toolbar-wave" aria-hidden="true">
                     {[1,2,3,4,5].map(i => (
                       <span key={i} className="toolbar-wave__bar" style={{ animationDelay: `${i * 0.1}s` }} />
@@ -84,15 +244,42 @@ export default function Blackboard({
               )}
             </button>
 
+            {/* Edit Mode Toggle (Stylus Drawing) */}
+            <button
+              id="board-edit-btn"
+              className={`board-tool-btn ${editMode ? 'board-tool-btn--edit-active' : ''}`}
+              onClick={onToggleEdit}
+              aria-label={editMode ? 'Exit stylus edit mode' : 'Enter stylus edit mode'}
+              aria-pressed={editMode}
+              title={editMode ? 'Exit Edit Mode' : 'Edit (Draw with Stylus)'}
+            >
+              {editMode ? (
+                <>
+                  <svg viewBox="0 0 16 16" fill="currentColor" width="13" height="13" aria-hidden="true">
+                    <path d="M2.146 2.854a.5.5 0 1 1 .708-.708L8 7.293l5.146-5.147a.5.5 0 0 1 .708.708L8.707 8l5.147 5.146a.5.5 0 0 1-.708.708L8 8.707l-5.146 5.147a.5.5 0 0 1-.708-.708L7.293 8 2.146 2.854Z"/>
+                  </svg>
+                  <span>Exit Edit</span>
+                </>
+              ) : (
+                <>
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" width="13" height="13" aria-hidden="true">
+                    <path d="M11.5 2.5a1.414 1.414 0 0 1 2 2L5 13H2.5v-2.5l8.5-8.5a1.414 1.414 0 0 1 .5-.5z"/>
+                    <path d="m10.5 3.5 2 2"/>
+                  </svg>
+                  <span>Edit</span>
+                </>
+              )}
+            </button>
+
             <div className="board-toolbar__divider" aria-hidden="true" />
 
             {/* Erase */}
             <button
               id="board-erase-btn"
               className="board-tool-btn"
-              onClick={onClear}
-              disabled={!hasText}
-              aria-label="Erase all content from board"
+              onClick={handleEraseAll}
+              disabled={!canErase}
+              aria-label="Erase all text and drawings from board"
               title="Erase"
             >
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" width="13" height="13" aria-hidden="true">
@@ -156,7 +343,7 @@ export default function Blackboard({
               </div>
               <p className="board-placeholder__title">Your AI Smart Board</p>
               <p className="board-placeholder__subtitle">
-                Press <strong>Start Speaking</strong> or type below to begin.
+                Press <strong>Start Speaking</strong>, click <strong>Edit</strong> to draw, or type below.
               </p>
             </div>
           )}
@@ -166,7 +353,7 @@ export default function Blackboard({
         <div className="board-statusbar" aria-hidden="true">
           <span className={`board-statusbar__indicator ${isRecording ? 'board-statusbar__indicator--recording' : ''}`} />
           <span className="board-statusbar__text">
-            {isRecording ? 'Recording…' : 'Ready'}
+            {isRecording ? 'Recording…' : editMode ? 'Stylus Mode (Draw freely)' : 'Ready'}
           </span>
           {hasText && (
             <span className="board-statusbar__count">
@@ -178,3 +365,4 @@ export default function Blackboard({
     </div>
   );
 }
+

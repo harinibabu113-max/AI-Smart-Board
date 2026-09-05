@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import Blackboard from './Blackboard';
 import './BoardPage.css';
 
@@ -26,7 +26,12 @@ export default function BoardPage({
   onClear,
   onSaveNote,
   onGoBack,
+  teacherEmail,
+  onLogout,
 }) {
+  const [editMode, setEditMode] = useState(false);
+  const handleToggleEdit = useCallback(() => setEditMode(m => !m), []);
+
   const handleInput = useCallback((e) => {
     setBoardText(e.target.value);
   }, [setBoardText]);
@@ -58,6 +63,29 @@ export default function BoardPage({
         </div>
 
         <div className="board-topbar__right">
+          {/* Teacher info + Logout */}
+          {teacherEmail && (
+            <div className="board-topbar__teacher">
+              <span className="board-topbar__teacher-email" title={teacherEmail}>
+                <svg viewBox="0 0 20 20" fill="currentColor" width="12" height="12" aria-hidden="true">
+                  <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
+                </svg>
+                {teacherEmail}
+              </span>
+              <button
+                className="icon-btn"
+                id="board-logout-btn"
+                onClick={onLogout}
+                aria-label="Sign out"
+                title="Sign out"
+              >
+                <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">
+                  <path fillRule="evenodd" d="M3 3a1 1 0 00-1 1v12a1 1 0 102 0V4a1 1 0 00-1-1zm10.293 9.293a1 1 0 001.414 1.414l3-3a1 1 0 000-1.414l-3-3a1 1 0 10-1.414 1.414L14.586 9H7a1 1 0 100 2h7.586l-1.293 1.293z" clipRule="evenodd" />
+                </svg>
+              </button>
+            </div>
+          )}
+
           {/* Theme toggle */}
           <button
             id="theme-toggle-btn"
@@ -87,6 +115,8 @@ export default function BoardPage({
           onClear={onClear}
           onSaveNote={onSaveNote}
           onToggleMic={onToggleMic}
+          editMode={editMode}
+          onToggleEdit={handleToggleEdit}
         />
 
         {/* Text input below the board */}

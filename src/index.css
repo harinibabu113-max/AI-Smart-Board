@@ -62,15 +62,34 @@
   --t-slow:   380ms ease;
 }
 
-/* Light board override */
+/* Light theme override for surrounding UI
+   NOTE: Smart Board / Session Board area strictly remains GREEN
+   in both light and dark mode per prompt requirement. */
 [data-theme="light"] {
-  --board-bg:        #dbd5c5;
-  --board-surface:   #e2ddd0;
-  --board-deep:      #cdc7b8;
-  --board-border:    #b8b2a2;
-  --chalk-primary:   #151a15;
-  --chalk-secondary: #2e3a2e;
-  --chalk-dim:       #5e5e52;
+  /* Surrounding page & shell */
+  --shell-bg:         #eef2ee;
+  --shell-surface:    #ffffff;
+  --shell-border:     #dbe3db;
+  --shell-text:       #162217;
+  --shell-text-muted: #576858;
+
+  --page-bg:          #f4f6f4;
+  --page-surface:     #ffffff;
+  --page-card:        #ffffff;
+  --page-border:      #dce3dc;
+  --page-text:        #162217;
+  --page-text-muted:  #576858;
+
+  /* Accent tuned for light backgrounds */
+  --accent:           #2e7d47;
+  --accent-dim:       rgba(46, 125, 71, 0.12);
+  --accent-border:    rgba(46, 125, 71, 0.3);
+  --accent-hover:     #25663a;
+
+  /* Shadows for light theme */
+  --shadow-sm:        0 1px 3px rgba(0, 0, 0, 0.08);
+  --shadow-md:        0 3px 12px rgba(0, 0, 0, 0.1);
+  --shadow-lg:        0 6px 20px rgba(0, 0, 0, 0.12);
 }
 
 /* ============================================================

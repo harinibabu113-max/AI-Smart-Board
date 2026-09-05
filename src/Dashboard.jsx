@@ -140,7 +140,7 @@ export default function Dashboard({
               className="action-card"
               id="dash-ai-summarise-btn"
               onClick={onRequestAI}
-              aria-label="Open AI Summarisation tools"
+              aria-label="Open AI Quiz Generator"
             >
               <div className="action-card__icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -150,28 +150,29 @@ export default function Dashboard({
                 </svg>
               </div>
               <div className="action-card__body">
-                <div className="action-card__label">AI Summarise</div>
-                <div className="action-card__hint">Generate notes from session</div>
+                <div className="action-card__label">AI Quiz Generator</div>
+                <div className="action-card__hint">Build student quizzes from notes</div>
               </div>
-              <span className="action-card__tag">Soon</span>
+              <span className="action-card__tag action-card__tag--ready">Ready</span>
             </button>
 
             <button
               className="action-card"
               id="dash-sessions-btn"
-              disabled
-              aria-label="View previous board sessions"
+              onClick={onNewBoard}
+              aria-label="View board sessions"
             >
               <div className="action-card__icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                  <path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v5l3 3" />
                 </svg>
               </div>
               <div className="action-card__body">
                 <div className="action-card__label">Recent Sessions</div>
-                <div className="action-card__hint">Browse past boards</div>
+                <div className="action-card__hint">Browse active & past boards</div>
               </div>
-              <span className="action-card__tag">Soon</span>
+              <span className="action-card__tag action-card__tag--ready">Active</span>
             </button>
 
           </div>

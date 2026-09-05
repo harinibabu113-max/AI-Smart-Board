@@ -25,14 +25,6 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  transition: background var(--t-slow), border-color var(--t-slow);
-}
-
-[data-theme="light"] .blackboard {
-  box-shadow:
-    var(--shadow-lg),
-    inset 0 1px 0 rgba(0, 0, 0, 0.04),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.08);
 }
 
 /* Chalk texture */
@@ -46,7 +38,7 @@
   z-index: 0;
 }
 
-/* Ruled lines */
+/* Ruled lines - always subtle chalk lines on green */
 .blackboard__lines {
   position: absolute;
   inset: 0;
@@ -61,34 +53,19 @@
   z-index: 0;
 }
 
-[data-theme="light"] .blackboard__lines {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent,
-    transparent 47px,
-    rgba(0, 0, 0, 0.045) 47px,
-    rgba(0, 0, 0, 0.045) 48px
-  );
-}
-
 /* ---- Board Toolbar ---- */
 .board-toolbar {
   position: relative;
-  z-index: 2;
+  z-index: 6;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0.55rem 0.85rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.055);
-  background: rgba(0, 0, 0, 0.18);
+  background: rgba(0, 0, 0, 0.22);
   gap: 0.5rem;
   flex-wrap: wrap;
   flex-shrink: 0;
-}
-
-[data-theme="light"] .board-toolbar {
-  border-bottom-color: rgba(0, 0, 0, 0.09);
-  background: rgba(0, 0, 0, 0.06);
 }
 
 .board-toolbar__left {
@@ -120,10 +97,6 @@
   background: rgba(255,255,255,0.1);
   margin: 0 0.25rem;
   flex-shrink: 0;
-}
-
-[data-theme="light"] .board-toolbar__divider {
-  background: rgba(0,0,0,0.12);
 }
 
 /* ---- Toolbar Buttons ---- */
@@ -263,11 +236,6 @@
   flex-shrink: 0;
 }
 
-[data-theme="light"] .board-statusbar {
-  background: rgba(0,0,0,0.05);
-  border-top-color: rgba(0,0,0,0.07);
-}
-
 .board-statusbar__indicator {
   width: 6px;
   height: 6px;
@@ -298,6 +266,89 @@
 }
 
 /* ============================================================
+   Freehand Drawing Canvas (Edit Mode / Stylus)
+   ============================================================ */
+.blackboard__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.blackboard--edit-mode .blackboard__canvas {
+  pointer-events: auto;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+/* Edit Mode banner inside the board */
+.board-edit-banner {
+  position: absolute;
+  top: 3.2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.4rem 0.95rem;
+  background: rgba(19, 36, 20, 0.94);
+  border: 1px solid rgba(109, 191, 133, 0.45);
+  border-radius: var(--radius-full);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  color: #ede8dc;
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+  animation: slideDown 200ms ease;
+  white-space: nowrap;
+}
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translate(-50%, -8px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.board-edit-banner__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #6dbf85;
+  box-shadow: 0 0 6px #6dbf85;
+  animation: pulse-ring 1.8s ease-out infinite;
+  flex-shrink: 0;
+}
+
+.board-edit-banner__exit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.6rem;
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: var(--radius-xs);
+  color: #ffffff;
+  font-family: var(--font-ui);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--t-fast);
+}
+
+.board-edit-banner__exit-btn:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.board-tool-btn--edit-active {
+  background: rgba(90, 158, 111, 0.25) !important;
+  color: #ffffff !important;
+  border-color: rgba(109, 191, 133, 0.5) !important;
+}
+
+/* ============================================================
    Responsive
    ============================================================ */
 @media (max-width: 768px) {
@@ -306,6 +357,7 @@
   .board-toolbar { padding: 0.45rem 0.75rem; }
   .board-tool-btn span { display: none; }
   .board-tool-btn { padding: 0.35rem 0.45rem; }
+  .board-edit-banner { font-size: 0.72rem; padding: 0.3rem 0.7rem; }
 }
 
 @media (max-width: 480px) {
