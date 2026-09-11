@@ -125,6 +125,39 @@ export default function AppShell({
     <div className="app-shell" data-theme={theme}>
 
       {/* ════════════════════════════════════════════════════════
+          TOP BAR — account email + theme toggle
+      ════════════════════════════════════════════════════════ */}
+      <header className="app-topbar">
+        {teacherEmail && (
+          <div className="app-topbar__teacher" title={teacherEmail}>
+            <svg viewBox="0 0 20 20" fill="currentColor" width="12" height="12" aria-hidden="true">
+              <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
+            </svg>
+            <span className="app-topbar__teacher-email">{teacherEmail}</span>
+          </div>
+        )}
+
+        <button
+          id="app-theme-btn"
+          className={`app-topbar__theme${theme === 'light' ? ' app-topbar__theme--active' : ''}`}
+          onClick={onToggleTheme}
+          aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+          title="Toggle theme"
+        >
+          {theme === 'dark' ? (
+            <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true">
+              <path fillRule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" clipRule="evenodd" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true">
+              <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z" />
+            </svg>
+          )}
+          <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
+        </button>
+      </header>
+
+      {/* ════════════════════════════════════════════════════════
           PERSISTENT SIDEBAR NAVIGATION
       ════════════════════════════════════════════════════════ */}
       <nav className="app-sidebar" aria-label="Main navigation">
@@ -160,49 +193,19 @@ export default function AppShell({
           ))}
         </ul>
 
-        {/* Bottom: teacher pill + theme + logout */}
+        {/* Bottom: logout only */}
         <div className="app-sidebar__bottom">
-          {teacherEmail && (
-            <div className="app-sidebar__teacher" title={teacherEmail}>
-              <svg viewBox="0 0 20 20" fill="currentColor" width="12" height="12" aria-hidden="true">
-                <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
-              </svg>
-              <span className="app-sidebar__teacher-email">{teacherEmail}</span>
-            </div>
-          )}
-
-          <div className="app-sidebar__bottom-actions">
-            <button
-              id="app-theme-btn"
-              className={`app-nav__item${theme === 'light' ? ' app-nav__item--active' : ''}`}
-              onClick={onToggleTheme}
-              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-              title="Toggle theme"
-            >
-              {theme === 'dark' ? (
-                <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true">
-                  <path fillRule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" clipRule="evenodd" />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true">
-                  <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z" />
-                </svg>
-              )}
-              <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
-            </button>
-
-            <button
-              id="app-logout-btn"
-              className="app-nav__item app-nav__item--danger"
-              onClick={onLogout}
-              aria-label="Sign out"
-            >
-              <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true">
-                <path fillRule="evenodd" d="M3 3a1 1 0 00-1 1v12a1 1 0 102 0V4a1 1 0 00-1-1zm10.293 9.293a1 1 0 001.414 1.414l3-3a1 1 0 000-1.414l-3-3a1 1 0 10-1.414 1.414L14.586 9H7a1 1 0 100 2h7.586l-1.293 1.293z" clipRule="evenodd" />
-              </svg>
-              <span>Sign Out</span>
-            </button>
-          </div>
+          <button
+            id="app-logout-btn"
+            className="app-nav__item app-nav__item--danger"
+            onClick={onLogout}
+            aria-label="Sign out"
+          >
+            <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true">
+              <path fillRule="evenodd" d="M3 3a1 1 0 00-1 1v12a1 1 0 102 0V4a1 1 0 00-1-1zm10.293 9.293a1 1 0 001.414 1.414l3-3a1 1 0 000-1.414l-3-3a1 1 0 10-1.414 1.414L14.586 9H7a1 1 0 100 2h7.586l-1.293 1.293z" clipRule="evenodd" />
+            </svg>
+            <span>Sign Out</span>
+          </button>
         </div>
       </nav>
 
@@ -214,57 +217,6 @@ export default function AppShell({
         {/* ── SECTION: SMART BOARD ── */}
         {section === 'board' && (
           <div className="app-board-section">
-            <header className="app-board-header" aria-label="Board controls">
-              <div className="app-board-header__left">
-                <button
-                  className="icon-btn"
-                  onClick={() => setSection('overview')}
-                  aria-label="Back to Dashboard overview"
-                  title="Overview"
-                >
-                  <svg viewBox="0 0 20 20" fill="currentColor" width="15" height="15" aria-hidden="true">
-                    <path fillRule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clipRule="evenodd" />
-                  </svg>
-                </button>
-                <div className="app-board-header__title-group">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-                    width="18" height="18" aria-hidden="true" style={{ color: 'var(--accent)' }}>
-                    <rect x="2" y="4" width="20" height="14" rx="1" />
-                    <path d="M6 8h12M6 12h8" strokeOpacity="0.6" />
-                  </svg>
-                  <span className="app-board-header__title">Session Board</span>
-                </div>
-              </div>
-
-              <div className="app-board-header__right">
-                {/* Header Edit Button */}
-                <button
-                  id="board-header-edit-btn"
-                  className={`board-header-btn${editMode ? ' board-header-btn--active' : ''}`}
-                  onClick={handleToggleEdit}
-                  aria-label={editMode ? 'Exit edit mode' : 'Enter stylus edit mode'}
-                  aria-pressed={editMode}
-                  title={editMode ? 'Exit Edit Mode' : 'Edit (Draw on board)'}
-                >
-                  {editMode ? (
-                    <>
-                      <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">
-                        <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
-                      </svg>
-                      Exit Edit
-                    </>
-                  ) : (
-                    <>
-                      <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">
-                        <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
-                      </svg>
-                      Edit
-                    </>
-                  )}
-                </button>
-              </div>
-            </header>
-
             <div className="app-board-workspace">
               <Blackboard
                 transcribedText={boardText}
@@ -274,6 +226,7 @@ export default function AppShell({
                 onToggleMic={onToggleMic}
                 editMode={editMode}
                 onToggleEdit={handleToggleEdit}
+                onBack={() => setSection('overview')}
               />
 
               {/* Text input below board */}

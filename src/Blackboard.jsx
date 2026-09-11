@@ -13,6 +13,7 @@ import './Blackboard.css';
  *  - onToggleMic     : () => void
  *  - editMode        : boolean
  *  - onToggleEdit    : () => void
+ *  - onBack          : () => void  — optional back-to-overview control
  */
 export default function Blackboard({
   transcribedText = '',
@@ -22,6 +23,7 @@ export default function Blackboard({
   onToggleMic,
   editMode = false,
   onToggleEdit,
+  onBack,
 }) {
   const canvasRef = useRef(null);
   const isDrawingRef = useRef(false);
@@ -202,7 +204,19 @@ export default function Blackboard({
         {/* ── Board Toolbar ── */}
         <div className="board-toolbar" role="toolbar" aria-label="Board tools">
           <div className="board-toolbar__left">
-            <span className="board-toolbar__label" aria-hidden="true">
+            {onBack && (
+              <button
+                className="icon-btn board-toolbar__back"
+                onClick={onBack}
+                aria-label="Back to Dashboard overview"
+                title="Overview"
+              >
+                <svg viewBox="0 0 20 20" fill="currentColor" width="15" height="15" aria-hidden="true">
+                  <path fillRule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clipRule="evenodd" />
+                </svg>
+              </button>
+            )}
+            <span className="board-toolbar__label">
               <svg viewBox="0 0 16 16" fill="currentColor" width="13" height="13" aria-hidden="true">
                 <rect x="1" y="2" width="14" height="10" rx="1" />
                 <path d="M5 12v2M11 12v2M4 14h8" />

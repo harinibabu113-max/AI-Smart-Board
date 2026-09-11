@@ -5,10 +5,16 @@
 .quiz-panel {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
-  max-width: 900px;
+  gap: 1.5rem;
   width: 100%;
   animation: fadeIn 200ms ease;
+}
+
+.quiz-panel > .quiz-setup,
+.quiz-panel > .quiz-result,
+.quiz-panel > .quiz-preview {
+  max-width: 900px;
+  width: 100%;
 }
 
 @keyframes fadeIn {

@@ -20,9 +20,6 @@ export default function LandingPage({ onEnterTeacherLogin }) {
           </svg>
           <span className="landing-header__name">AI Smart Board</span>
         </div>
-        <button className="btn btn--ghost btn--sm" onClick={onEnterTeacherLogin} id="landing-teacher-login-btn">
-          Teacher Login
-        </button>
       </header>
 
       {/* ── Hero ── */}
