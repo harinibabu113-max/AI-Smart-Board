@@ -3,7 +3,7 @@ import './SavedNotes.css';
 /**
  * NoteCard — single saved note with text preview, timestamp, and actions.
  */
-function NoteCard({ note, onDelete }) {
+function NoteCard({ note, onDelete, isReadOnly = false }) {
   const timeStr = new Date(note.savedAt).toLocaleTimeString([], {
     hour: '2-digit',
     minute: '2-digit',
@@ -29,16 +29,18 @@ function NoteCard({ note, onDelete }) {
               <path d="M5 5V3a1 1 0 00-1-1H3a1 1 0 00-1 1v9a1 1 0 001 1h2" />
             </svg>
           </button>
-          <button
-            className="note-card__action-btn note-card__action-btn--delete"
-            aria-label="Delete note"
-            title="Delete"
-            onClick={() => onDelete(note.id)}
-          >
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" width="13" height="13" aria-hidden="true">
-              <path d="M2 4h12M5 4V3a1 1 0 011-1h4a1 1 0 011 1v1M6 7v5M10 7v5M3 4l1 9a1 1 0 001 1h6a1 1 0 001-1l1-9" />
-            </svg>
-          </button>
+          {!isReadOnly && onDelete && (
+            <button
+              className="note-card__action-btn note-card__action-btn--delete"
+              aria-label="Delete note"
+              title="Delete"
+              onClick={() => onDelete(note.id)}
+            >
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" width="13" height="13" aria-hidden="true">
+                <path d="M2 4h12M5 4V3a1 1 0 011-1h4a1 1 0 011 1v1M6 7v5M10 7v5M3 4l1 9a1 1 0 001 1h6a1 1 0 001-1l1-9" />
+              </svg>
+            </button>
+          )}
         </div>
       </footer>
     </article>
@@ -49,14 +51,15 @@ function NoteCard({ note, onDelete }) {
  * SavedNotes — panel displaying all saved session notes.
  *
  * Props:
- *  - notes     : Array<{ id, text, savedAt }>
- *  - onDelete  : (id) => void
- *  - onClearAll: () => void
+ *  - notes      : Array<{ id, text, savedAt }>
+ *  - onDelete   : (id) => void
+ *  - onClearAll : () => void
+ *  - isReadOnly : boolean  — if true (student mode), editing/deleting is disabled
  */
-export default function SavedNotes({ notes = [], onDelete, onClearAll }) {
+export default function SavedNotes({ notes = [], onDelete, onClearAll, isReadOnly = false }) {
   return (
     <section className="notes-panel" aria-label="Saved notes">
-      {notes.length > 0 && (
+      {notes.length > 0 && !isReadOnly && onClearAll && (
         <div className="notes-panel__header">
           <button
             id="clear-notes-btn"
@@ -81,7 +84,7 @@ export default function SavedNotes({ notes = [], onDelete, onClearAll }) {
       ) : (
         <div className="notes-grid" role="list">
           {notes.map(note => (
-            <NoteCard key={note.id} note={note} onDelete={onDelete} />
+            <NoteCard key={note.id} note={note} onDelete={onDelete} isReadOnly={isReadOnly} />
           ))}
         </div>
       )}

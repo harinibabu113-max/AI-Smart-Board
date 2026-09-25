@@ -14,6 +14,7 @@ import './Blackboard.css';
  *  - editMode        : boolean
  *  - onToggleEdit    : () => void
  *  - onBack          : () => void  — optional back-to-overview control
+ *  - isReadOnly      : boolean     — if true (student mode), drawing & editing controls are disabled
  */
 export default function Blackboard({
   transcribedText = '',
@@ -24,6 +25,7 @@ export default function Blackboard({
   editMode = false,
   onToggleEdit,
   onBack,
+  isReadOnly = false,
 }) {
   const canvasRef = useRef(null);
   const isDrawingRef = useRef(false);
@@ -32,7 +34,7 @@ export default function Blackboard({
 
   const hasText = transcribedText.trim().length > 0;
   const isRecording = micStatus === 'recording';
-  const canErase = hasText || hasStrokes;
+  const canErase = !isReadOnly && (hasText || hasStrokes);
 
   /* ---- Copy text handler ---- */
   const handleCopy = () => {
@@ -41,6 +43,7 @@ export default function Blackboard({
 
   /* ---- Erase text & drawing handler ---- */
   const handleEraseAll = () => {
+    if (isReadOnly) return;
     if (canvasRef.current) {
       const canvas = canvasRef.current;
       const ctx = canvas.getContext('2d');
@@ -108,8 +111,7 @@ export default function Blackboard({
   };
 
   const handlePointerDown = useCallback((e) => {
-    if (!editMode) return;
-    // Capture pointer so drawing continues smoothly even if pointer moves fast
+    if (isReadOnly || !editMode) return;
     e.target.setPointerCapture?.(e.pointerId);
 
     const pos = getPointerPos(e);
@@ -120,8 +122,8 @@ export default function Blackboard({
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
 
-    ctx.strokeStyle = '#ffffff'; // White strokes strictly
-    ctx.lineWidth = 3.5;         // Single fixed width
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3.5;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
@@ -131,10 +133,10 @@ export default function Blackboard({
     ctx.stroke();
 
     setHasStrokes(true);
-  }, [editMode]);
+  }, [editMode, isReadOnly]);
 
   const handlePointerMove = useCallback((e) => {
-    if (!isDrawingRef.current || !editMode) return;
+    if (isReadOnly || !isDrawingRef.current || !editMode) return;
 
     const pos = getPointerPos(e);
     const canvas = canvasRef.current;
@@ -152,7 +154,7 @@ export default function Blackboard({
     ctx.stroke();
 
     lastPosRef.current = pos;
-  }, [editMode]);
+  }, [editMode, isReadOnly]);
 
   const handlePointerUp = useCallback((e) => {
     if (isDrawingRef.current) {
@@ -164,7 +166,7 @@ export default function Blackboard({
   return (
     <div className="blackboard-wrapper">
       <div
-        className={`blackboard${editMode ? ' blackboard--edit-mode' : ''}`}
+        className={`blackboard${editMode && !isReadOnly ? ' blackboard--edit-mode' : ''}`}
         id="board"
         role="region"
         aria-label="Digital blackboard surface"
@@ -183,11 +185,20 @@ export default function Blackboard({
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
           onPointerLeave={handlePointerUp}
+          style={{ pointerEvents: isReadOnly ? 'none' : 'auto' }}
           aria-label="Stylus drawing canvas"
         />
 
-        {/* ── Edit Mode Banner Indicator ── */}
-        {editMode && (
+        {/* ── Student View Banner ── */}
+        {isReadOnly && (
+          <div className="board-edit-banner" style={{ background: 'rgba(2, 132, 199, 0.25)', borderColor: 'rgba(56, 189, 248, 0.4)' }} role="status">
+            <span className="board-edit-banner__dot" style={{ background: '#38bdf8', boxShadow: '0 0 8px #38bdf8' }} aria-hidden="true" />
+            <span style={{ color: '#e0f2fe' }}>Student View: View-only blackboard session</span>
+          </div>
+        )}
+
+        {/* ── Edit Mode Banner Indicator (Teacher only) ── */}
+        {!isReadOnly && editMode && (
           <div className="board-edit-banner" role="status" aria-live="polite">
             <span className="board-edit-banner__dot" aria-hidden="true" />
             <span>Stylus Mode Active — Draw directly on the board</span>
@@ -226,83 +237,88 @@ export default function Blackboard({
           </div>
 
           <div className="board-toolbar__actions" role="group" aria-label="Board actions">
-            {/* Start Speaking */}
-            <button
-              id="board-mic-btn"
-              className={`board-tool-btn ${isRecording ? 'board-tool-btn--recording' : ''}`}
-              onClick={onToggleMic}
-              aria-label={isRecording ? 'Stop speaking' : 'Start speaking'}
-              aria-pressed={isRecording}
-              title={isRecording ? 'Stop' : 'Start Speaking'}
-            >
-              {isRecording ? (
-                <>
-                  <svg viewBox="0 0 16 16" fill="currentColor" width="13" height="13" aria-hidden="true">
-                    <rect x="3" y="3" width="10" height="10" rx="1" />
-                  </svg>
-                  <span>Stop</span>
-                  <span className="toolbar-wave" aria-hidden="true">
-                    {[1,2,3,4,5].map(i => (
-                      <span key={i} className="toolbar-wave__bar" style={{ animationDelay: `${i * 0.1}s` }} />
-                    ))}
-                  </span>
-                </>
-              ) : (
-                <>
+            {/* Teacher Only Controls */}
+            {!isReadOnly && (
+              <>
+                {/* Start Speaking */}
+                <button
+                  id="board-mic-btn"
+                  className={`board-tool-btn ${isRecording ? 'board-tool-btn--recording' : ''}`}
+                  onClick={onToggleMic}
+                  aria-label={isRecording ? 'Stop speaking' : 'Start speaking'}
+                  aria-pressed={isRecording}
+                  title={isRecording ? 'Stop' : 'Start Speaking'}
+                >
+                  {isRecording ? (
+                    <>
+                      <svg viewBox="0 0 16 16" fill="currentColor" width="13" height="13" aria-hidden="true">
+                        <rect x="3" y="3" width="10" height="10" rx="1" />
+                      </svg>
+                      <span>Stop</span>
+                      <span className="toolbar-wave" aria-hidden="true">
+                        {[1,2,3,4,5].map(i => (
+                          <span key={i} className="toolbar-wave__bar" style={{ animationDelay: `${i * 0.1}s` }} />
+                        ))}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" width="13" height="13" aria-hidden="true">
+                        <path d="M8 2a2 2 0 012 2v4a2 2 0 01-4 0V4a2 2 0 012-2z" />
+                        <path d="M12 7a4 4 0 01-8 0M8 11v3M6 14h4" />
+                      </svg>
+                      <span>Start Speaking</span>
+                    </>
+                  )}
+                </button>
+
+                {/* Edit Mode Toggle (Stylus Drawing) */}
+                <button
+                  id="board-edit-btn"
+                  className={`board-tool-btn ${editMode ? 'board-tool-btn--edit-active' : ''}`}
+                  onClick={onToggleEdit}
+                  aria-label={editMode ? 'Exit stylus edit mode' : 'Enter stylus edit mode'}
+                  aria-pressed={editMode}
+                  title={editMode ? 'Exit Edit Mode' : 'Edit (Draw with Stylus)'}
+                >
+                  {editMode ? (
+                    <>
+                      <svg viewBox="0 0 16 16" fill="currentColor" width="13" height="13" aria-hidden="true">
+                        <path d="M2.146 2.854a.5.5 0 1 1 .708-.708L8 7.293l5.146-5.147a.5.5 0 0 1 .708.708L8.707 8l5.147 5.146a.5.5 0 0 1-.708.708L8 8.707l-5.146 5.147a.5.5 0 0 1-.708-.708L7.293 8 2.146 2.854Z"/>
+                      </svg>
+                      <span>Exit Edit</span>
+                    </>
+                  ) : (
+                    <>
+                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" width="13" height="13" aria-hidden="true">
+                        <path d="M11.5 2.5a1.414 1.414 0 0 1 2 2L5 13H2.5v-2.5l8.5-8.5a1.414 1.414 0 0 1 .5-.5z"/>
+                        <path d="m10.5 3.5 2 2"/>
+                      </svg>
+                      <span>Edit</span>
+                    </>
+                  )}
+                </button>
+
+                <div className="board-toolbar__divider" aria-hidden="true" />
+
+                {/* Erase */}
+                <button
+                  id="board-erase-btn"
+                  className="board-tool-btn"
+                  onClick={handleEraseAll}
+                  disabled={!canErase}
+                  aria-label="Erase all text and drawings from board"
+                  title="Erase"
+                >
                   <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" width="13" height="13" aria-hidden="true">
-                    <path d="M8 2a2 2 0 012 2v4a2 2 0 01-4 0V4a2 2 0 012-2z" />
-                    <path d="M12 7a4 4 0 01-8 0M8 11v3M6 14h4" />
+                    <path d="M2 13.5h12M9.5 2.5l-7 7 2 2 7-7-2-2zM11.5 4.5l-7 7" />
                   </svg>
-                  <span>Start Speaking</span>
-                </>
-              )}
-            </button>
+                  <span>Erase</span>
+                </button>
+              </>
+            )}
 
-            {/* Edit Mode Toggle (Stylus Drawing) */}
-            <button
-              id="board-edit-btn"
-              className={`board-tool-btn ${editMode ? 'board-tool-btn--edit-active' : ''}`}
-              onClick={onToggleEdit}
-              aria-label={editMode ? 'Exit stylus edit mode' : 'Enter stylus edit mode'}
-              aria-pressed={editMode}
-              title={editMode ? 'Exit Edit Mode' : 'Edit (Draw with Stylus)'}
-            >
-              {editMode ? (
-                <>
-                  <svg viewBox="0 0 16 16" fill="currentColor" width="13" height="13" aria-hidden="true">
-                    <path d="M2.146 2.854a.5.5 0 1 1 .708-.708L8 7.293l5.146-5.147a.5.5 0 0 1 .708.708L8.707 8l5.147 5.146a.5.5 0 0 1-.708.708L8 8.707l-5.146 5.147a.5.5 0 0 1-.708-.708L7.293 8 2.146 2.854Z"/>
-                  </svg>
-                  <span>Exit Edit</span>
-                </>
-              ) : (
-                <>
-                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" width="13" height="13" aria-hidden="true">
-                    <path d="M11.5 2.5a1.414 1.414 0 0 1 2 2L5 13H2.5v-2.5l8.5-8.5a1.414 1.414 0 0 1 .5-.5z"/>
-                    <path d="m10.5 3.5 2 2"/>
-                  </svg>
-                  <span>Edit</span>
-                </>
-              )}
-            </button>
-
-            <div className="board-toolbar__divider" aria-hidden="true" />
-
-            {/* Erase */}
-            <button
-              id="board-erase-btn"
-              className="board-tool-btn"
-              onClick={handleEraseAll}
-              disabled={!canErase}
-              aria-label="Erase all text and drawings from board"
-              title="Erase"
-            >
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" width="13" height="13" aria-hidden="true">
-                <path d="M2 13.5h12M9.5 2.5l-7 7 2 2 7-7-2-2zM11.5 4.5l-7 7" />
-              </svg>
-              <span>Erase</span>
-            </button>
-
-            {/* Copy */}
+            {/* Copy (Available to both Teacher & Student) */}
             <button
               id="board-copy-btn"
               className="board-tool-btn"
@@ -318,21 +334,23 @@ export default function Blackboard({
               <span>Copy</span>
             </button>
 
-            {/* Save */}
-            <button
-              id="board-save-btn"
-              className="board-tool-btn"
-              onClick={onSaveNote}
-              disabled={!hasText}
-              aria-label="Save board content as a note"
-              title="Save Note"
-            >
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" width="13" height="13" aria-hidden="true">
-                <path d="M13 13H3a1 1 0 01-1-1V4l3-2h7a1 1 0 011 1v10a1 1 0 01-1 1z" />
-                <path d="M5 13V9h6v4M10 2v4H6V2" />
-              </svg>
-              <span>Save</span>
-            </button>
+            {/* Save (Teacher Only) */}
+            {!isReadOnly && (
+              <button
+                id="board-save-btn"
+                className="board-tool-btn"
+                onClick={onSaveNote}
+                disabled={!hasText}
+                aria-label="Save board content as a note"
+                title="Save Note"
+              >
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" width="13" height="13" aria-hidden="true">
+                  <path d="M13 13H3a1 1 0 01-1-1V4l3-2h7a1 1 0 011 1v10a1 1 0 01-1 1z" />
+                  <path d="M5 13V9h6v4M10 2v4H6V2" />
+                </svg>
+                <span>Save</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -355,9 +373,11 @@ export default function Blackboard({
                   <path d="M24 36v4M18 40h12" strokeOpacity="0.3" />
                 </svg>
               </div>
-              <p className="board-placeholder__title">Your AI Smart Board</p>
+              <p className="board-placeholder__title">AI Smart Board</p>
               <p className="board-placeholder__subtitle">
-                Press <strong>Start Speaking</strong>, click <strong>Edit</strong> to draw, or type below.
+                {isReadOnly
+                  ? 'Waiting for teacher notes to appear on the board…'
+                  : 'Press Start Speaking, click Edit to draw, or type below.'}
               </p>
             </div>
           )}
@@ -367,7 +387,13 @@ export default function Blackboard({
         <div className="board-statusbar" aria-hidden="true">
           <span className={`board-statusbar__indicator ${isRecording ? 'board-statusbar__indicator--recording' : ''}`} />
           <span className="board-statusbar__text">
-            {isRecording ? 'Recording…' : editMode ? 'Stylus Mode (Draw freely)' : 'Ready'}
+            {isRecording
+              ? 'Recording…'
+              : editMode && !isReadOnly
+              ? 'Stylus Mode (Draw freely)'
+              : isReadOnly
+              ? 'Student View (Read-Only)'
+              : 'Ready'}
           </span>
           {hasText && (
             <span className="board-statusbar__count">
@@ -379,4 +405,3 @@ export default function Blackboard({
     </div>
   );
 }
-

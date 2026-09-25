@@ -23,14 +23,14 @@ const INITIAL_SESSIONS = [
   {
     id: 'sess-1',
     title: 'Biology Period 2: Cellular Respiration & ATP',
-    createdAt: Date.now() - 1000 * 60 * 60 * 2, // 2 hours ago
+    createdAt: Date.now() - 1000 * 60 * 60 * 2,
     text: 'Cellular respiration converts glucose into ATP energy in the mitochondria. Glycolysis produces pyruvate in the cytoplasm. The Krebs cycle extracts electrons, and the electron transport chain produces thirty-two ATP molecules through oxidative phosphorylation.',
     notesCount: 2,
   },
   {
     id: 'sess-2',
     title: 'Physics Period 4: Newton’s Laws of Motion',
-    createdAt: Date.now() - 1000 * 60 * 60 * 26, // yesterday
+    createdAt: Date.now() - 1000 * 60 * 60 * 26,
     text: 'Newton’s first law defines inertia and reference frames. The second law formalizes force as mass times acceleration: F = ma. The third law states every action has an equal and opposite reaction. Friction opposes relative motion between surfaces in contact.',
     notesCount: 1,
   }
@@ -50,21 +50,33 @@ export default function AppShell({
   /* notes */
   savedNotes, onDeleteNote, onClearNotes,
   /* auth */
-  teacherEmail, onLogout,
+  teacherEmail, currentUser, onLogout,
   initialSection = 'board',
 }) {
   const [section,  setSection]  = useState(initialSection);
   const [editMode, setEditMode] = useState(false);
   const [sessions, setSessions] = useState(INITIAL_SESSIONS);
 
-  const handleInput      = useCallback((e) => setBoardText(e.target.value), [setBoardText]);
-  const handleToggleEdit = useCallback(() => setEditMode(m => !m), []);
+  const role = currentUser?.role || (teacherEmail ? 'teacher' : 'teacher');
+  const isStudent = role === 'student';
+  const displayUser = currentUser?.name || currentUser?.email || teacherEmail || 'User';
+
+  const handleInput      = useCallback((e) => {
+    if (isStudent) return;
+    setBoardText(e.target.value);
+  }, [setBoardText, isStudent]);
+
+  const handleToggleEdit = useCallback(() => {
+    if (isStudent) return;
+    setEditMode(m => !m);
+  }, [isStudent]);
 
   const hasText  = boardText.trim().length > 0;
   const hasNotes = savedNotes.length > 0;
 
-  /* Start a fresh session */
+  /* Start a fresh session (Teacher only) */
   const handleStartNewSession = () => {
+    if (isStudent) return;
     if (boardText.trim()) {
       const newSession = {
         id: `sess-${Date.now()}`,
@@ -97,7 +109,7 @@ export default function AppShell({
     {
       id: 'board',
       aliasId: 'nav-new-board',
-      label: 'New Board',
+      label: isStudent ? 'Session Board' : 'New Board',
       icon: <Icon stroke><rect x="2" y="4" width="16" height="11" rx="1" /><path d="M5 15v2M10 15v2M7 17h6" strokeOpacity="0.6" /></Icon>,
     },
     {
@@ -125,17 +137,37 @@ export default function AppShell({
     <div className="app-shell" data-theme={theme}>
 
       {/* ════════════════════════════════════════════════════════
-          TOP BAR — account email + theme toggle
+          TOP BAR — account info + role badge + theme toggle
       ════════════════════════════════════════════════════════ */}
       <header className="app-topbar">
-        {teacherEmail && (
-          <div className="app-topbar__teacher" title={teacherEmail}>
-            <svg viewBox="0 0 20 20" fill="currentColor" width="12" height="12" aria-hidden="true">
+        <div className="app-topbar__teacher" title={displayUser}>
+          {isStudent ? (
+            <svg viewBox="0 0 20 20" fill="currentColor" width="13" height="13" aria-hidden="true">
+              <path d="M9 4.804A7.968 7.968 0 005.5 4c-1.255 0-2.443.29-3.5.804v10A7.969 7.969 0 015.5 14c1.669 0 3.218.51 4.5 1.385A7.962 7.962 0 0114.5 14c1.255 0 2.443.29 3.5.804v-10A7.968 7.968 0 0014.5 4c-1.255 0-2.443.29-3.5.804V12a1 1 0 11-2 0V4.804z" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 20 20" fill="currentColor" width="13" height="13" aria-hidden="true">
               <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
             </svg>
-            <span className="app-topbar__teacher-email">{teacherEmail}</span>
-          </div>
-        )}
+          )}
+          <span className="app-topbar__teacher-email">{displayUser}</span>
+          <span
+            style={{
+              fontSize: '0.68rem',
+              fontWeight: '700',
+              padding: '0.1rem 0.45rem',
+              borderRadius: '9999px',
+              background: isStudent ? 'rgba(56, 189, 248, 0.2)' : 'rgba(90, 158, 111, 0.2)',
+              color: isStudent ? '#38bdf8' : '#6dbf85',
+              border: `1px solid ${isStudent ? 'rgba(56, 189, 248, 0.4)' : 'rgba(90, 158, 111, 0.4)'}`,
+              textTransform: 'uppercase',
+              letterSpacing: '0.04em',
+              marginLeft: '0.4rem',
+            }}
+          >
+            {isStudent ? 'Student' : 'Teacher'}
+          </span>
+        </div>
 
         <button
           id="app-theme-btn"
@@ -164,7 +196,7 @@ export default function AppShell({
         {/* Brand */}
         <div className="app-sidebar__brand">
           <div className="app-sidebar__brand-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
               <rect x="2" y="4" width="20" height="14" rx="1" />
               <path d="M8 18v2M16 18v2M6 20h12" />
               <path d="M6 8h12M6 12h8" strokeOpacity="0.55" />
@@ -193,7 +225,7 @@ export default function AppShell({
           ))}
         </ul>
 
-        {/* Bottom: logout only */}
+        {/* Bottom: logout */}
         <div className="app-sidebar__bottom">
           <button
             id="app-logout-btn"
@@ -227,39 +259,61 @@ export default function AppShell({
                 editMode={editMode}
                 onToggleEdit={handleToggleEdit}
                 onBack={() => setSection('overview')}
+                isReadOnly={isStudent}
               />
 
-              {/* Text input below board */}
-              <div className="board-input-zone">
-                <label htmlFor="board-text-input" className="sr-only">
-                  Type text to appear on the board
-                </label>
-                <svg className="board-input-zone__icon" viewBox="0 0 20 20" fill="currentColor"
-                  aria-hidden="true" width="15" height="15">
-                  <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
-                </svg>
-                <input
-                  id="board-text-input"
-                  className="board-input-zone__input"
-                  type="text"
-                  value={boardText}
-                  onChange={handleInput}
-                  placeholder="Type here to write on the board…"
-                  aria-label="Type text to write on the board"
-                  autoComplete="off"
-                  spellCheck="false"
-                />
-                {hasText && (
-                  <button
-                    className="btn btn--ghost btn--sm"
-                    onClick={onSaveNote}
-                    id="board-input-save-btn"
-                    aria-label="Save current board content as a note"
-                  >
-                    Save Note
-                  </button>
-                )}
-              </div>
+              {/* Text input below board (Teacher only) */}
+              {!isStudent ? (
+                <div className="board-input-zone">
+                  <label htmlFor="board-text-input" className="sr-only">
+                    Type text to appear on the board
+                  </label>
+                  <svg className="board-input-zone__icon" viewBox="0 0 20 20" fill="currentColor"
+                    aria-hidden="true" width="15" height="15">
+                    <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
+                  </svg>
+                  <input
+                    id="board-text-input"
+                    className="board-input-zone__input"
+                    type="text"
+                    value={boardText}
+                    onChange={handleInput}
+                    placeholder="Type here to write on the board…"
+                    aria-label="Type text to write on the board"
+                    autoComplete="off"
+                    spellCheck="false"
+                  />
+                  {hasText && (
+                    <button
+                      className="btn btn--ghost btn--sm"
+                      onClick={onSaveNote}
+                      id="board-input-save-btn"
+                      aria-label="Save current board content as a note"
+                    >
+                      Save Note
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div style={{
+                  padding: '0.65rem 1rem',
+                  borderRadius: '8px',
+                  background: 'rgba(22, 35, 22, 0.5)',
+                  border: '1px solid rgba(255, 255, 255, 0.05)',
+                  color: 'var(--shell-text-muted, #8a8478)',
+                  fontSize: '0.825rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  justifyContent: 'center',
+                  marginTop: '0.75rem',
+                }}>
+                  <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">
+                    <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
+                  </svg>
+                  <span>Student View Mode: Live board synchronization is read-only.</span>
+                </div>
+              )}
             </div>
 
             <footer className="board-footer" role="contentinfo">AI Smart Board</footer>
@@ -275,6 +329,7 @@ export default function AppShell({
             onGoToQuiz={() => setSection('quiz')}
             onGoToNotes={() => setSection('notes')}
             onGoToSessions={() => setSection('sessions')}
+            isStudent={isStudent}
           />
         )}
 
@@ -284,7 +339,11 @@ export default function AppShell({
             <div className="app-section-header">
               <div>
                 <h1 className="app-section-title">Saved Notes</h1>
-                <p className="app-section-sub">All notes recorded from your Smart Board sessions.</p>
+                <p className="app-section-sub">
+                  {isStudent
+                    ? 'View and study notes recorded during classroom sessions.'
+                    : 'All notes recorded from your Smart Board sessions.'}
+                </p>
               </div>
               {hasNotes && (
                 <button
@@ -299,20 +358,21 @@ export default function AppShell({
 
             <SavedNotes
               notes={savedNotes}
-              onDelete={onDeleteNote}
-              onClearAll={onClearNotes}
+              onDelete={isStudent ? undefined : onDeleteNote}
+              onClearAll={isStudent ? undefined : onClearNotes}
+              isReadOnly={isStudent}
             />
           </div>
         )}
 
-        {/* ── SECTION: AI QUIZ GENERATOR (NO MORE "SOON" PLACEHOLDER) ── */}
+        {/* ── SECTION: AI QUIZ GENERATOR ── */}
         {section === 'quiz' && (
           <div className="app-section-panel">
             <QuizGenerator savedNotes={savedNotes} />
           </div>
         )}
 
-        {/* ── SECTION: SESSIONS (FUNCTIONAL SESSION MANAGER) ── */}
+        {/* ── SECTION: SESSIONS ── */}
         {section === 'sessions' && (
           <SessionsPanel
             sessions={sessions}
@@ -321,6 +381,7 @@ export default function AppShell({
             onStartNew={handleStartNewSession}
             onLoadSession={handleLoadSession}
             onGoToBoard={() => setSection('board')}
+            isStudent={isStudent}
           />
         )}
 
@@ -332,7 +393,7 @@ export default function AppShell({
 /* ══════════════════════════════════════════════════════
    Overview Panel (Main Dashboard with Quick Actions)
    ══════════════════════════════════════════════════════ */
-function OverviewPanel({ savedNotes, boardText, onGoToBoard, onGoToQuiz, onGoToNotes, onGoToSessions }) {
+function OverviewPanel({ savedNotes, boardText, onGoToBoard, onGoToQuiz, onGoToNotes, onGoToSessions, isStudent }) {
   const hasNotes = savedNotes.length > 0;
   const currentWordCount = boardText.trim() ? boardText.trim().split(/\s+/).filter(Boolean).length : 0;
 
@@ -340,8 +401,12 @@ function OverviewPanel({ savedNotes, boardText, onGoToBoard, onGoToQuiz, onGoToN
     <div className="app-section-panel">
       <div className="app-section-header">
         <div>
-          <h1 className="app-section-title">Overview</h1>
-          <p className="app-section-sub">Manage your boards, notes, and learning sessions.</p>
+          <h1 className="app-section-title">{isStudent ? 'Student Overview' : 'Overview'}</h1>
+          <p className="app-section-sub">
+            {isStudent
+              ? 'Access session notes, practice quizzes, and interactive board review.'
+              : 'Manage your boards, notes, and learning sessions.'}
+          </p>
         </div>
       </div>
 
@@ -366,12 +431,12 @@ function OverviewPanel({ savedNotes, boardText, onGoToBoard, onGoToQuiz, onGoToN
         <h2 className="overview-section__title" id="quick-actions-heading">Quick Actions</h2>
 
         <div className="overview-actions">
-          {/* Action 1: New Smart Board */}
+          {/* Action 1: Smart Board */}
           <button
             className="ov-card ov-card--primary"
             onClick={onGoToBoard}
             id="dash-new-board-btn"
-            aria-label="Start a new Smart Board session"
+            aria-label={isStudent ? 'Open Session Board' : 'Start a new Smart Board session'}
           >
             <div className="ov-card__icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -380,15 +445,15 @@ function OverviewPanel({ savedNotes, boardText, onGoToBoard, onGoToQuiz, onGoToN
               </svg>
             </div>
             <div className="ov-card__body">
-              <div className="ov-card__label">New Smart Board</div>
-              <div className="ov-card__hint">Start or continue interactive session</div>
+              <div className="ov-card__label">{isStudent ? 'Live Session Board' : 'New Smart Board'}</div>
+              <div className="ov-card__hint">{isStudent ? 'View live blackboard stream' : 'Start or continue interactive session'}</div>
             </div>
             <svg className="ov-card__arrow" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
               <path fillRule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clipRule="evenodd" />
             </svg>
           </button>
 
-          {/* Action 2: AI Quiz Generator (REPLACED "AI Summarise SOON") */}
+          {/* Action 2: AI Quiz Generator */}
           <button
             className="ov-card"
             onClick={onGoToQuiz}
@@ -404,7 +469,7 @@ function OverviewPanel({ savedNotes, boardText, onGoToBoard, onGoToQuiz, onGoToN
             </div>
             <div className="ov-card__body">
               <div className="ov-card__label">AI Quiz Generator</div>
-              <div className="ov-card__hint">Create MCQs & fill-in quizzes from notes</div>
+              <div className="ov-card__hint">Practice with auto-generated assessments</div>
             </div>
             <span className="ov-card__badge ov-card__badge--ready">Ready</span>
           </button>
@@ -443,7 +508,7 @@ function OverviewPanel({ savedNotes, boardText, onGoToBoard, onGoToQuiz, onGoToN
             </div>
             <div className="ov-card__body">
               <div className="ov-card__label">Recent Sessions</div>
-              <div className="ov-card__hint">Browse board history & active class</div>
+              <div className="ov-card__hint">Browse board history & lectures</div>
             </div>
             <span className="ov-card__badge ov-card__badge--ready">Active</span>
           </button>
@@ -457,6 +522,7 @@ function OverviewPanel({ savedNotes, boardText, onGoToBoard, onGoToQuiz, onGoToN
           notes={savedNotes}
           onDelete={() => {}}
           onClearAll={() => {}}
+          isReadOnly={isStudent}
         />
       </section>
     </div>
@@ -466,7 +532,7 @@ function OverviewPanel({ savedNotes, boardText, onGoToBoard, onGoToQuiz, onGoToN
 /* ══════════════════════════════════════════════════════
    Sessions Panel (Fully Functional Session Manager)
    ══════════════════════════════════════════════════════ */
-function SessionsPanel({ sessions, currentText, savedNotesCount, onStartNew, onLoadSession, onGoToBoard }) {
+function SessionsPanel({ sessions, currentText, savedNotesCount, onStartNew, onLoadSession, onGoToBoard, isStudent }) {
   const currentWordCount = currentText.trim() ? currentText.trim().split(/\s+/).filter(Boolean).length : 0;
 
   return (
@@ -476,13 +542,15 @@ function SessionsPanel({ sessions, currentText, savedNotesCount, onStartNew, onL
           <h1 className="app-section-title">Board Sessions</h1>
           <p className="app-section-sub">Manage active and past interactive blackboard sessions.</p>
         </div>
-        <button
-          className="btn btn--primary btn--sm"
-          onClick={onStartNew}
-          id="sessions-start-new-btn"
-        >
-          + Start Fresh Session
-        </button>
+        {!isStudent && (
+          <button
+            className="btn btn--primary btn--sm"
+            onClick={onStartNew}
+            id="sessions-start-new-btn"
+          >
+            + Start Fresh Session
+          </button>
+        )}
       </div>
 
       {/* Active Session Card */}
@@ -496,7 +564,7 @@ function SessionsPanel({ sessions, currentText, savedNotesCount, onStartNew, onL
           Words on Board: <strong>{currentWordCount}</strong> · Notes Saved: <strong>{savedNotesCount}</strong>
         </p>
         <p className="session-active-card__snippet">
-          {currentText.trim() ? currentText.slice(0, 120) + '…' : 'Board is currently clean. Open the board to write or draw.'}
+          {currentText.trim() ? currentText.slice(0, 120) + '…' : 'Board is currently clean.'}
         </p>
         <div className="session-active-card__actions">
           <button

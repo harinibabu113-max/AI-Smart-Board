@@ -1,36 +1,95 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 
 import LandingPage    from './LandingPage';
-import TeacherLogin   from './TeacherLogin';
+import AuthPage       from './AuthPage';
 import AppShell       from './AppShell';
 import ToastContainer from './Toast';
 
 /* Unique ID helper */
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
+const DEFAULT_NOTES = [
+  {
+    id: 'note-sample-1',
+    text: 'Photosynthesis equation: 6CO₂ + 6H₂O + light energy → C₆H₁₂O₆ + 6O₂. Light reactions occur in the thylakoid membrane.',
+    savedAt: Date.now() - 1000 * 60 * 45,
+  },
+  {
+    id: 'note-sample-2',
+    text: 'Newton’s Second Law: Force = Mass × Acceleration (F = ma). Direct relationship between net force and rate of acceleration.',
+    savedAt: Date.now() - 1000 * 60 * 120,
+  },
+];
+
 /**
  * App — root component and page controller.
  *
- * Page state: 'landing' | 'teacher-login' | 'dashboard' | 'board'
- *
- * Auth state:
- *  - teacherEmail : string | null   — set after teacher login
- *
- * Global state:
- *  - theme      : 'dark' | 'light'
- *  - micStatus  : 'idle' | 'recording'
- *  - boardText  : string
- *  - savedNotes : Array<{ id, text, savedAt }>
- *  - toasts     : Array<{ id, type, title?, message, duration? }>
+ * Page state: 'landing' | 'auth' | 'teacher-login' | 'dashboard' | 'board'
  */
 export default function App() {
-  const [page,         setPage]         = useState('landing');
-  const [teacherEmail, setTeacherEmail] = useState(null);
-  const [theme,        setTheme]        = useState('dark');
-  const [micStatus,    setMicStatus]    = useState('idle');
-  const [boardText,    setBoardText]    = useState('');
-  const [savedNotes,   setSavedNotes]   = useState([]);
-  const [toasts,       setToasts]       = useState([]);
+  const [page, setPage] = useState('landing');
+  const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup'
+  const [authRole, setAuthRole] = useState('teacher'); // 'teacher' | 'student'
+
+  // User state
+  const [currentUser, setCurrentUser] = useState(() => {
+    try {
+      const stored = localStorage.getItem('smartboard_active_user');
+      return stored ? JSON.parse(stored) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  const [theme, setTheme] = useState('dark');
+  const [micStatus, setMicStatus] = useState('idle');
+  const [boardText, setBoardText] = useState(() => {
+    try {
+      return localStorage.getItem('smartboard_board_text') || '';
+    } catch {
+      return '';
+    }
+  });
+
+  const [savedNotes, setSavedNotes] = useState(() => {
+    try {
+      const stored = localStorage.getItem('smartboard_saved_notes');
+      return stored ? JSON.parse(stored) : DEFAULT_NOTES;
+    } catch {
+      return DEFAULT_NOTES;
+    }
+  });
+
+  const [toasts, setToasts] = useState([]);
+
+  // Sync board text and notes to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem('smartboard_saved_notes', JSON.stringify(savedNotes));
+    } catch (err) {
+      console.error('Failed to sync notes to localStorage', err);
+    }
+  }, [savedNotes]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('smartboard_board_text', boardText);
+    } catch (err) {
+      console.error('Failed to sync board text to localStorage', err);
+    }
+  }, [boardText]);
+
+  useEffect(() => {
+    try {
+      if (currentUser) {
+        localStorage.setItem('smartboard_active_user', JSON.stringify(currentUser));
+      } else {
+        localStorage.removeItem('smartboard_active_user');
+      }
+    } catch (err) {
+      console.error('Failed to sync active user to localStorage', err);
+    }
+  }, [currentUser]);
 
   /* ---- Toast helpers ---- */
   const addToast = useCallback((opts) => {
@@ -43,26 +102,51 @@ export default function App() {
   }, []);
 
   /* ---- Navigation ---- */
-  const goToLanding      = useCallback(() => setPage('landing'),       []);
-  const goToTeacherLogin = useCallback(() => setPage('teacher-login'), []);
-  const goToDashboard    = useCallback(() => setPage('dashboard'),     []);
-  const goToBoard        = useCallback(() => setPage('board'),         []);
+  const goToLanding = useCallback(() => setPage('landing'), []);
+  const goToBoard   = useCallback(() => setPage('board'),   []);
 
-  /* ---- Teacher Auth ---- */
-  const handleTeacherLogin = useCallback((email) => {
-    setTeacherEmail(email);
-    goToBoard();                // "Enter Smart Board" goes directly to the board
+  const handleEnterLogin = useCallback(() => {
+    setAuthMode('login');
+    setAuthRole('teacher');
+    setPage('auth');
+  }, []);
+
+  const handleEnterSignUp = useCallback(() => {
+    setAuthMode('signup');
+    setAuthRole('teacher');
+    setPage('auth');
+  }, []);
+
+  const handleSelectRole = useCallback((mode, role) => {
+    setAuthMode(mode);
+    setAuthRole(role);
+    setPage('auth');
+  }, []);
+
+  /* ---- User Auth Success ---- */
+  const handleAuthSuccess = useCallback((user) => {
+    const userObj = typeof user === 'string'
+      ? { email: user, name: 'Educator', role: 'teacher' }
+      : user;
+
+    setCurrentUser(userObj);
+    goToBoard();
+
+    const roleName = userObj.role === 'student' ? 'Student' : 'Educator';
     addToast({
       type: 'success',
-      title: 'Signed In',
-      message: `Welcome, ${email}. Your board session is ready.`,
+      title: `${roleName} Session Active`,
+      message: `Welcome, ${userObj.name || userObj.email}. ${
+        userObj.role === 'student'
+          ? 'You can view notes and take quizzes.'
+          : 'Your smart board session is ready.'
+      }`,
       duration: 4000,
     });
   }, [goToBoard, addToast]);
 
-  const handleTeacherLogout = useCallback(() => {
-    setTeacherEmail(null);
-    setBoardText('');
+  const handleLogout = useCallback(() => {
+    setCurrentUser(null);
     setMicStatus('idle');
     setPage('landing');
     addToast({ type: 'info', message: 'You have been signed out.', duration: 2500 });
@@ -72,13 +156,14 @@ export default function App() {
   const handleToggleTheme = useCallback(() => {
     setTheme(t => {
       const next = t === 'dark' ? 'light' : 'dark';
-      addToast({ type: 'info', message: `Switched to ${next} board.`, duration: 2000 });
+      addToast({ type: 'info', message: `Switched to ${next} mode.`, duration: 2000 });
       return next;
     });
   }, [addToast]);
 
-  /* ---- Mic toggle (UI only) ---- */
+  /* ---- Mic toggle (Teacher only) ---- */
   const handleToggleMic = useCallback(() => {
+    if (currentUser?.role === 'student') return;
     setMicStatus(prev => {
       if (prev === 'idle') {
         addToast({
@@ -92,55 +177,53 @@ export default function App() {
       addToast({ type: 'info', message: 'Recording stopped.', duration: 2500 });
       return 'idle';
     });
-  }, [addToast]);
+  }, [addToast, currentUser]);
 
-  /* ---- Board actions ---- */
+  /* ---- Board actions (Teacher only) ---- */
   const handleClearBoard = useCallback(() => {
+    if (currentUser?.role === 'student') return;
     setBoardText('');
     addToast({ type: 'info', message: 'Board erased.', duration: 2000 });
-  }, [addToast]);
+  }, [addToast, currentUser]);
 
   /* ---- Saved Notes ---- */
   const handleSaveNote = useCallback(() => {
+    if (currentUser?.role === 'student') return;
     if (!boardText.trim()) return;
     setSavedNotes(prev => [
       { id: uid(), text: boardText.trim(), savedAt: Date.now() },
       ...prev,
     ]);
-    addToast({ type: 'success', title: 'Note Saved', message: 'Your note has been saved to the dashboard.', duration: 3000 });
-  }, [boardText, addToast]);
+    addToast({ type: 'success', title: 'Note Saved', message: 'Note saved to the repository.', duration: 3000 });
+  }, [boardText, addToast, currentUser]);
 
   const handleDeleteNote = useCallback((id) => {
+    if (currentUser?.role === 'student') return;
     setSavedNotes(prev => prev.filter(n => n.id !== id));
-  }, []);
+  }, [currentUser]);
 
   const handleClearNotes = useCallback(() => {
+    if (currentUser?.role === 'student') return;
     setSavedNotes([]);
     addToast({ type: 'info', message: 'All notes cleared.', duration: 2000 });
-  }, [addToast]);
-
-  /* ---- AI Tools placeholder ---- */
-  const handleRequestAI = useCallback(() => {
-    addToast({
-      type: 'warning',
-      title: 'Coming Soon',
-      message: 'AI summarisation will be available in a future update.',
-      duration: 4000,
-    });
-  }, [addToast]);
+  }, [addToast, currentUser]);
 
   /* ---- Render page ---- */
   return (
     <>
       {page === 'landing' && (
         <LandingPage
-          onEnterTeacherLogin={goToTeacherLogin}
+          onEnterLogin={handleEnterLogin}
+          onEnterSignUp={handleEnterSignUp}
+          onSelectRole={handleSelectRole}
         />
       )}
 
-      {page === 'teacher-login' && (
-        <TeacherLogin
-          onLoginSuccess={handleTeacherLogin}
+      {(page === 'auth' || page === 'teacher-login') && (
+        <AuthPage
+          initialMode={authMode}
+          initialRole={authRole}
+          onLoginSuccess={handleAuthSuccess}
           onBack={goToLanding}
         />
       )}
@@ -158,8 +241,9 @@ export default function App() {
           savedNotes={savedNotes}
           onDeleteNote={handleDeleteNote}
           onClearNotes={handleClearNotes}
-          teacherEmail={teacherEmail}
-          onLogout={handleTeacherLogout}
+          currentUser={currentUser}
+          teacherEmail={currentUser?.email}
+          onLogout={handleLogout}
           initialSection={page === 'dashboard' ? 'overview' : 'board'}
         />
       )}
