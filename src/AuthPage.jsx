@@ -357,30 +357,6 @@ export default function AuthPage({
           <span className="auth-brand__name">AI Smart Board</span>
         </div>
 
-        {/* Mode Switcher Tabs (Login vs Sign Up) */}
-        <div className="auth-tabs" role="tablist" aria-label="Authentication type">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'login'}
-            className={`auth-tab ${mode === 'login' ? 'auth-tab--active' : ''}`}
-            onClick={() => handleSwitchMode('login')}
-            id="tab-login"
-          >
-            Login
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'signup'}
-            className={`auth-tab ${mode === 'signup' ? 'auth-tab--active' : ''}`}
-            onClick={() => handleSwitchMode('signup')}
-            id="tab-signup"
-          >
-            Sign Up
-          </button>
-        </div>
-
         {/* Role Selector */}
         <div className="auth-role-selector" role="radiogroup" aria-label="Select role">
           <button

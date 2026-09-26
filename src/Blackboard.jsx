@@ -28,13 +28,49 @@ export default function Blackboard({
   isReadOnly = false,
 }) {
   const canvasRef = useRef(null);
+  const boardWrapperRef = useRef(null);
   const isDrawingRef = useRef(false);
   const lastPosRef = useRef({ x: 0, y: 0 });
   const [hasStrokes, setHasStrokes] = useState(false);
+  const [isMaximized, setIsMaximized] = useState(false);
 
   const hasText = transcribedText.trim().length > 0;
   const isRecording = micStatus === 'recording';
   const canErase = !isReadOnly && (hasText || hasStrokes);
+
+  const handleToggleMaximize = useCallback(async () => {
+    const boardWrapper = boardWrapperRef.current;
+    if (!boardWrapper) return;
+
+    if (isMaximized) {
+      if (document.fullscreenElement === boardWrapper) {
+        await document.exitFullscreen();
+      } else {
+        setIsMaximized(false);
+      }
+      return;
+    }
+
+    setIsMaximized(true);
+    if (boardWrapper.requestFullscreen) {
+      try {
+        await boardWrapper.requestFullscreen();
+      } catch {
+        // Keep the CSS fullscreen fallback active if browser fullscreen is unavailable.
+      }
+    }
+  }, [isMaximized]);
+
+  useEffect(() => {
+    const syncFullscreenState = () => {
+      if (document.fullscreenElement !== boardWrapperRef.current) {
+        setIsMaximized(false);
+      }
+    };
+
+    document.addEventListener('fullscreenchange', syncFullscreenState);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreenState);
+  }, []);
 
   /* ---- Copy text handler ---- */
   const handleCopy = () => {
@@ -164,7 +200,10 @@ export default function Blackboard({
   }, []);
 
   return (
-    <div className="blackboard-wrapper">
+    <div
+      ref={boardWrapperRef}
+      className={`blackboard-wrapper${isMaximized ? ' blackboard-wrapper--maximized' : ''}`}
+    >
       <div
         className={`blackboard${editMode && !isReadOnly ? ' blackboard--edit-mode' : ''}`}
         id="board"
@@ -340,7 +379,7 @@ export default function Blackboard({
                 id="board-save-btn"
                 className="board-tool-btn"
                 onClick={onSaveNote}
-                disabled={!hasText}
+                disabled={!hasStrokes}
                 aria-label="Save board content as a note"
                 title="Save Note"
               >
@@ -351,6 +390,23 @@ export default function Blackboard({
                 <span>Save</span>
               </button>
             )}
+
+            {/* Maximize / Minimize Board */}
+            <button
+              className="board-tool-btn"
+              onClick={handleToggleMaximize}
+              aria-label={isMaximized ? 'Restore board size' : 'Maximize board'}
+              aria-pressed={isMaximized}
+              title={isMaximized ? 'Restore' : 'Maximize'}
+            >
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" width="13" height="13" aria-hidden="true">
+                {isMaximized ? (
+                  <path d="M5.5 2.5v3h-3M10.5 2.5v3h3M5.5 13.5v-3h-3M10.5 13.5v-3h3" />
+                ) : (
+                  <path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" />
+                )}
+              </svg>
+            </button>
           </div>
         </div>
 
@@ -364,23 +420,7 @@ export default function Blackboard({
             >
               {transcribedText}
             </p>
-          ) : (
-            <div className="board-placeholder" aria-label="Board is empty">
-              <div className="board-placeholder__icon" aria-hidden="true">
-                <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden="true">
-                  <rect x="4" y="8" width="40" height="28" rx="2" strokeOpacity="0.4" />
-                  <path d="M12 18h24M12 24h16" strokeOpacity="0.35" />
-                  <path d="M24 36v4M18 40h12" strokeOpacity="0.3" />
-                </svg>
-              </div>
-              <p className="board-placeholder__title">AI Smart Board</p>
-              <p className="board-placeholder__subtitle">
-                {isReadOnly
-                  ? 'Waiting for teacher notes to appear on the board…'
-                  : 'Press Start Speaking, click Edit to draw, or type below.'}
-              </p>
-            </div>
-          )}
+          ) : null}
         </div>
 
         {/* ── Status Bar ── */}

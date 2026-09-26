@@ -12,6 +12,17 @@
   height: 100%;
 }
 
+.blackboard-wrapper--maximized,
+.blackboard-wrapper:fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  width: 100vw;
+  height: 100vh;
+  min-height: 0;
+  background: var(--board-bg);
+}
+
 /* ---- Blackboard Surface ---- */
 .blackboard {
   position: relative;
