@@ -156,6 +156,7 @@ export default function QuizGenerator({ savedNotes = [] }) {
   const [userAnswers, setUserAnswers] = useState({});
   const [generating, setGenerating]   = useState(false);
   const [copied,     setCopied]       = useState(false);
+  const [submitted,  setSubmitted]    = useState(false);
 
   // All note choices: saved notes + sample topics
   const allNotes = [
@@ -184,6 +185,7 @@ export default function QuizGenerator({ savedNotes = [] }) {
     setRevealed({});
     setUserAnswers({});
     setCopied(false);
+    setSubmitted(false);
 
     setTimeout(() => {
       const result = generateQuiz(textToUse);
@@ -201,8 +203,16 @@ export default function QuizGenerator({ savedNotes = [] }) {
     setRevealed(prev => ({ ...prev, [idx]: !prev[idx] }));
   }, []);
 
-  const handleRevealAll = useCallback(() => {
+  /* ---- Handle fill-in-the-blank text input ---- */
+  const handleFillAnswer = (qIdx, value) => {
+    setUserAnswers(prev => ({ ...prev, [qIdx]: value }));
+  };
+
+  /* ---- Submit Quiz ---- */
+  const handleSubmitQuiz = useCallback(() => {
     if (!quiz) return;
+    setSubmitted(true);
+    // Reveal all answers on submission
     const all = {};
     quiz.forEach((_, i) => { all[i] = true; });
     setRevealed(all);
@@ -269,13 +279,19 @@ export default function QuizGenerator({ savedNotes = [] }) {
     setRevealed({});
     setUserAnswers({});
     setCopied(false);
+    setSubmitted(false);
   }, []);
 
-  // Compute student score if they answered questions
-  const totalMCQs = quiz ? quiz.filter(q => q.type === 'mcq').length : 0;
+  // Compute student score across all question types
+  const totalQuestions = quiz ? quiz.length : 0;
   const correctCount = quiz
     ? quiz.reduce((acc, q, i) => {
         if (q.type === 'mcq' && userAnswers[i] === q.answer) return acc + 1;
+        if (q.type === 'fill') {
+          const userAns = (userAnswers[i] || '').trim().toLowerCase();
+          const correctAns = q.answer.trim().toLowerCase();
+          if (userAns === correctAns) return acc + 1;
+        }
         return acc;
       }, 0)
     : 0;
@@ -410,9 +426,9 @@ export default function QuizGenerator({ savedNotes = [] }) {
                 {quiz.filter(q => q.type === 'fill').length} Fill-in-the-blank ·{' '}
                 {quiz.filter(q => q.type === 'mcq').length} Multiple Choice
               </span>
-              {totalMCQs > 0 && Object.keys(userAnswers).length > 0 && (
+              {submitted && (
                 <span className="quiz-result__score">
-                  Student Score: {correctCount}/{totalMCQs}
+                  Score: {correctCount}/{totalQuestions}
                 </span>
               )}
             </div>
@@ -447,19 +463,6 @@ export default function QuizGenerator({ savedNotes = [] }) {
                 Download .txt
               </button>
 
-              {/* Reveal All Answers */}
-              <button
-                className="quiz-action-btn"
-                onClick={handleRevealAll}
-                id="quiz-reveal-all-btn"
-                aria-label="Reveal all answers"
-              >
-                <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">
-                  <path d="M10 12a2 2 0 100-4 2 2 0 000 4z" />
-                  <path fillRule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clipRule="evenodd" />
-                </svg>
-                Reveal All
-              </button>
 
               {/* Print */}
               <button
@@ -492,16 +495,23 @@ export default function QuizGenerator({ savedNotes = [] }) {
           {/* Question List */}
           <ol className="quiz-questions" aria-label="Quiz questions">
             {quiz.map((q, i) => {
-              const hasAnswered = !!userAnswers[i];
-              const isCorrect = userAnswers[i] === q.answer;
+              const hasAnswered = userAnswers[i] !== undefined && userAnswers[i] !== '';
+              const isMcqCorrect = q.type === 'mcq' && userAnswers[i] === q.answer;
+              const isFillCorrect = q.type === 'fill' && (userAnswers[i] || '').trim().toLowerCase() === q.answer.trim().toLowerCase();
+              const isCorrect = isMcqCorrect || isFillCorrect;
 
               return (
-                <li key={i} className={`quiz-question quiz-question--${q.type}`}>
+                <li key={i} className={`quiz-question quiz-question--${q.type}${submitted ? (isCorrect ? ' quiz-question--correct-result' : ' quiz-question--incorrect-result') : ''}`}>
                   <div className="quiz-question__header">
                     <span className="quiz-question__num" aria-hidden="true">Q{i + 1}</span>
                     <span className="quiz-question__type-badge">
                       {q.type === 'fill' ? 'Fill in the blank' : 'Multiple choice'}
                     </span>
+                    {submitted && (
+                      <span className={`quiz-question__result-badge ${isCorrect ? 'quiz-question__result-badge--correct' : 'quiz-question__result-badge--incorrect'}`}>
+                        {isCorrect ? '✓ Correct' : '✗ Incorrect'}
+                      </span>
+                    )}
                   </div>
 
                   <p className="quiz-question__text">{q.q}</p>
@@ -514,26 +524,31 @@ export default function QuizGenerator({ savedNotes = [] }) {
                         const isTheCorrectOne = opt === q.answer;
                         let optionClass = 'quiz-option';
 
-                        if (revealed[i] && isTheCorrectOne) {
-                          optionClass += ' quiz-option--correct';
-                        } else if (hasAnswered && isSelected) {
-                          optionClass += isCorrect ? ' quiz-option--correct' : ' quiz-option--incorrect';
+                        if (submitted) {
+                          if (isTheCorrectOne) {
+                            optionClass += ' quiz-option--correct';
+                          } else if (isSelected && !isCorrect) {
+                            optionClass += ' quiz-option--incorrect';
+                          }
+                        } else if (isSelected) {
+                          optionClass += ' quiz-option--selected';
                         }
 
                         return (
                           <li
                             key={oi}
                             className={optionClass}
-                            onClick={() => handleSelectOption(i, opt)}
+                            onClick={() => !submitted && handleSelectOption(i, opt)}
                             role="button"
                             tabIndex={0}
                             aria-label={`Option ${String.fromCharCode(65 + oi)}: ${opt}`}
+                            style={submitted ? { cursor: 'default' } : undefined}
                           >
                             <span className="quiz-option__letter" aria-hidden="true">
                               {String.fromCharCode(65 + oi)}
                             </span>
                             <span>{opt}</span>
-                            {((revealed[i] && isTheCorrectOne) || (isSelected && isCorrect)) && (
+                            {submitted && isTheCorrectOne && (
                               <svg className="quiz-option__check" viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">
                                 <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
                               </svg>
@@ -544,37 +559,95 @@ export default function QuizGenerator({ savedNotes = [] }) {
                     </ul>
                   )}
 
-                  {/* Answer Reveal Button */}
-                  <button
-                    className={`quiz-reveal-btn${revealed[i] ? ' quiz-reveal-btn--revealed' : ''}`}
-                    onClick={() => toggleReveal(i)}
-                    aria-expanded={!!revealed[i]}
-                    aria-label={revealed[i] ? 'Hide answer' : 'Show answer'}
-                    id={`quiz-reveal-${i}`}
-                  >
-                    {revealed[i] ? (
-                      <>
-                        <svg viewBox="0 0 20 20" fill="currentColor" width="13" height="13" aria-hidden="true">
-                          <path fillRule="evenodd" d="M3.707 2.293a1 1 0 00-1.414 1.414l14 14a1 1 0 001.414-1.414l-1.473-1.473A10.014 10.014 0 0019.542 10C18.268 5.943 14.478 3 10 3a9.958 9.958 0 00-4.512 1.074l-1.78-1.781zm4.261 4.26l1.514 1.515a2.003 2.003 0 012.45 2.45l1.514 1.514a4 4 0 00-5.478-5.478z" clipRule="evenodd" />
-                          <path d="M12.454 16.697L9.75 13.992a4 4 0 01-3.742-3.741L2.335 6.578A9.98 9.98 0 00.458 10c1.274 4.057 5.065 7 9.542 7 .847 0 1.669-.105 2.454-.303z" />
-                        </svg>
-                        Hide Answer
-                        <span className="quiz-answer-text" aria-label={`Answer: ${q.answer}`}>&nbsp;— {q.answer}</span>
-                      </>
-                    ) : (
-                      <>
-                        <svg viewBox="0 0 20 20" fill="currentColor" width="13" height="13" aria-hidden="true">
-                          <path d="M10 12a2 2 0 100-4 2 2 0 000 4z" />
-                          <path fillRule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clipRule="evenodd" />
-                        </svg>
-                        Show Answer
-                      </>
-                    )}
-                  </button>
+                  {/* Fill-in-the-blank text input */}
+                  {q.type === 'fill' && (
+                    <div className="quiz-fill-input-wrap">
+                      <input
+                        type="text"
+                        className={`quiz-fill-input${submitted ? (isCorrect ? ' quiz-fill-input--correct' : ' quiz-fill-input--incorrect') : ''}`}
+                        placeholder="Type your answer here…"
+                        value={userAnswers[i] || ''}
+                        onChange={(e) => handleFillAnswer(i, e.target.value)}
+                        disabled={submitted}
+                        autoComplete="off"
+                        spellCheck="false"
+                        aria-label={`Answer for question ${i + 1}`}
+                      />
+                      {submitted && !isCorrect && (
+                        <span className="quiz-fill-correct-answer">Correct answer: {q.answer}</span>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Answer Reveal Button — only shown after submission */}
+                  {submitted && (
+                    <button
+                      className={`quiz-reveal-btn${revealed[i] ? ' quiz-reveal-btn--revealed' : ''}`}
+                      onClick={() => toggleReveal(i)}
+                      aria-expanded={!!revealed[i]}
+                      aria-label={revealed[i] ? 'Hide answer' : 'Show answer'}
+                      id={`quiz-reveal-${i}`}
+                    >
+                      {revealed[i] ? (
+                        <>
+                          <svg viewBox="0 0 20 20" fill="currentColor" width="13" height="13" aria-hidden="true">
+                            <path fillRule="evenodd" d="M3.707 2.293a1 1 0 00-1.414 1.414l14 14a1 1 0 001.414-1.414l-1.473-1.473A10.014 10.014 0 0019.542 10C18.268 5.943 14.478 3 10 3a9.958 9.958 0 00-4.512 1.074l-1.78-1.781zm4.261 4.26l1.514 1.515a2.003 2.003 0 012.45 2.45l1.514 1.514a4 4 0 00-5.478-5.478z" clipRule="evenodd" />
+                            <path d="M12.454 16.697L9.75 13.992a4 4 0 01-3.742-3.741L2.335 6.578A9.98 9.98 0 00.458 10c1.274 4.057 5.065 7 9.542 7 .847 0 1.669-.105 2.454-.303z" />
+                          </svg>
+                          Hide Answer
+                          <span className="quiz-answer-text" aria-label={`Answer: ${q.answer}`}>&nbsp;— {q.answer}</span>
+                        </>
+                      ) : (
+                        <>
+                          <svg viewBox="0 0 20 20" fill="currentColor" width="13" height="13" aria-hidden="true">
+                            <path d="M10 12a2 2 0 100-4 2 2 0 000 4z" />
+                            <path fillRule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clipRule="evenodd" />
+                          </svg>
+                          Show Answer
+                        </>
+                      )}
+                    </button>
+                  )}
                 </li>
               );
             })}
           </ol>
+
+          {/* Submit Quiz Button — shown before submission */}
+          {!submitted && (
+            <div className="quiz-submit-wrap">
+              <button
+                className="quiz-submit-btn"
+                onClick={handleSubmitQuiz}
+                id="quiz-submit-btn"
+                aria-label="Submit quiz and see results"
+              >
+                <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true">
+                  <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                </svg>
+                Submit Quiz
+              </button>
+            </div>
+          )}
+
+          {/* Score Summary — shown after submission */}
+          {submitted && (
+            <div className="quiz-score-summary">
+              <div className="quiz-score-summary__header">Quiz Results</div>
+              <div className="quiz-score-summary__score">
+                {correctCount} / {totalQuestions}
+              </div>
+              <div className="quiz-score-summary__label">
+                {correctCount === totalQuestions
+                  ? 'Perfect Score! 🎉'
+                  : correctCount >= totalQuestions * 0.7
+                  ? 'Great Job! 👏'
+                  : correctCount >= totalQuestions * 0.4
+                  ? 'Keep Practicing! 📚'
+                  : 'Review the material and try again 💪'}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

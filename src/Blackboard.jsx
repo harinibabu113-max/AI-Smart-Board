@@ -379,7 +379,7 @@ export default function Blackboard({
                 id="board-save-btn"
                 className="board-tool-btn"
                 onClick={onSaveNote}
-                disabled={!hasStrokes}
+                disabled={!hasStrokes && !hasText}
                 aria-label="Save board content as a note"
                 title="Save Note"
               >
