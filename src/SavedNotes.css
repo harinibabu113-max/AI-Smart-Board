@@ -57,28 +57,52 @@
   gap: 0.5rem;
 }
 
+.note-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
 .note-card__time {
   font-family: var(--font-ui);
   font-size: 0.68rem;
   color: var(--page-text-muted);
 }
 
+.note-card__badge {
+  font-family: var(--font-ui);
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 0.15rem 0.5rem;
+  border-radius: 9999px;
+  background: rgba(90, 158, 111, 0.18);
+  color: var(--accent, #6dbf85);
+  border: 1px solid rgba(90, 158, 111, 0.35);
+  letter-spacing: 0.02em;
+}
+
 .note-card__actions {
   display: flex;
-  gap: 0.2rem;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
 }
 
 .note-card__action-btn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  gap: 0.25rem;
+  padding: 0.2rem 0.45rem;
+  min-height: 24px;
   background: none;
   border: 1px solid transparent;
   border-radius: var(--radius-xs);
   color: var(--page-text-muted);
   cursor: pointer;
+  font-size: 0.72rem;
+  font-family: var(--font-ui);
   transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
 }
 
@@ -86,6 +110,18 @@
   background: rgba(255,255,255,0.06);
   border-color: var(--page-border);
   color: var(--page-text);
+}
+
+.note-card__action-btn--primary {
+  color: var(--accent, #6dbf85);
+  background: rgba(90, 158, 111, 0.1);
+  border-color: rgba(90, 158, 111, 0.3);
+}
+
+.note-card__action-btn--primary:hover {
+  background: rgba(90, 158, 111, 0.2);
+  color: #82cca5;
+  border-color: rgba(90, 158, 111, 0.5);
 }
 
 .note-card__action-btn--delete:hover {

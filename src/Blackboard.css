@@ -176,6 +176,18 @@
   color: #ee8880;
 }
 
+/* Stop button active state */
+.board-tool-btn--stop-active {
+  color: #f87171 !important;
+  background: rgba(239, 68, 68, 0.15) !important;
+  border-color: rgba(239, 68, 68, 0.4) !important;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.2);
+}
+.board-tool-btn--stop-active:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.25) !important;
+  color: #fca5a5 !important;
+}
+
 /* Waveform animation in toolbar */
 .toolbar-wave {
   display: inline-flex;

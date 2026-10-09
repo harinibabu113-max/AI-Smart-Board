@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react';
 import Blackboard    from './Blackboard';
 import SavedNotes    from './SavedNotes';
 import QuizGenerator from './QuizGenerator';
+import { exportBoardDocumentToPdf } from './exportPdf';
 import './AppShell.css';
 
 /* ---- SVG icon helpers ---- */
@@ -44,13 +45,38 @@ const INITIAL_SESSIONS = [
  * Sections: 'board' | 'overview' | 'notes' | 'quiz' | 'sessions'
  */
 export default function AppShell({
-  /* board */
-  boardText, setBoardText, micStatus, theme,
-  onToggleMic, onToggleTheme, onClear, onSaveNote,
+  /* board & pages */
+  pages = [],
+  _currentPageIndex = 0,
+  currentPage = 1,
+  totalPages = 1,
+  boardText = '',
+  setBoardText,
+  canvasData = '',
+  onUpdateCanvas,
+  onAddPage,
+  onPrevPage,
+  onNextPage,
+  onExportPdf,
+  onLoadBoardDocument,
+  /* mic */
+  micStatus = 'idle',
+  _isRecording = false,
+  onStartMic,
+  onStopMic,
+  onToggleMic,
+  theme,
+  onToggleTheme,
+  onClear,
+  onSaveNote,
   /* notes */
-  savedNotes, onDeleteNote, onClearNotes,
+  savedNotes = [],
+  onDeleteNote,
+  onClearNotes,
   /* auth */
-  teacherEmail, currentUser, onLogout,
+  teacherEmail,
+  currentUser,
+  onLogout,
   initialSection = 'board',
 }) {
   const [section,  setSection]  = useState(initialSection);
@@ -77,24 +103,36 @@ export default function AppShell({
   /* Start a fresh session (Teacher only) */
   const handleStartNewSession = () => {
     if (isStudent) return;
-    if (boardText.trim()) {
+    if (boardText.trim() || (pages && pages.some(p => p.text.trim()))) {
+      const combinedText = pages && pages.length > 1
+        ? pages.map((p, i) => `[Page ${i + 1}]\n${p.text}`).filter(Boolean).join('\n\n')
+        : boardText;
       const newSession = {
         id: `sess-${Date.now()}`,
-        title: `Session: ${boardText.slice(0, 32)}…`,
+        title: `Session: ${(boardText || 'Board Session').slice(0, 32)}…`,
         createdAt: Date.now(),
-        text: boardText,
+        text: combinedText,
+        pages: pages ? JSON.parse(JSON.stringify(pages)) : [{ text: boardText }],
         notesCount: savedNotes.length,
       };
       setSessions(prev => [newSession, ...prev]);
     }
-    setBoardText('');
+    if (onLoadBoardDocument) {
+      onLoadBoardDocument({ pages: [{ id: 'page-1', text: '', canvasData: '' }] });
+    } else {
+      setBoardText('');
+    }
     setEditMode(false);
     setSection('board');
   };
 
   /* Load a past session onto the board */
   const handleLoadSession = (sess) => {
-    setBoardText(sess.text);
+    if (onLoadBoardDocument) {
+      onLoadBoardDocument(sess);
+    } else {
+      setBoardText(sess.text);
+    }
     setSection('board');
   };
 
@@ -256,6 +294,13 @@ export default function AppShell({
                 onClear={onClear}
                 onSaveNote={onSaveNote}
                 onToggleMic={onToggleMic}
+                onStartMic={onStartMic}
+                onStopMic={onStopMic}
+                onExportPdf={onExportPdf}
+                canvasData={canvasData}
+                onCanvasChange={onUpdateCanvas}
+                currentPage={currentPage}
+                totalPages={totalPages}
                 editMode={editMode}
                 onToggleEdit={handleToggleEdit}
                 onBack={() => setSection('overview')}
@@ -314,6 +359,78 @@ export default function AppShell({
                   <span>Student View Mode: Live board synchronization is read-only.</span>
                 </div>
               )}
+
+              {/* ── Page Navigation & Document Controls Bar (Bottom of New Board) ── */}
+              <div className="board-page-controls" role="toolbar" aria-label="Page navigation and document actions">
+                <div className="board-page-controls__nav">
+                  <button
+                    id="board-prev-page-btn"
+                    className="btn btn--secondary btn--sm board-nav-btn"
+                    onClick={onPrevPage}
+                    disabled={currentPage <= 1}
+                    aria-label="Previous page"
+                    title="Previous page"
+                  >
+                    <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">
+                      <path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" />
+                    </svg>
+                    <span>Previous</span>
+                  </button>
+
+                  <span
+                    id="board-page-indicator"
+                    className="board-page-indicator"
+                    aria-live="polite"
+                    aria-label={`Page ${currentPage} of ${totalPages}`}
+                  >
+                    Page {currentPage} of {totalPages}
+                  </span>
+
+                  <button
+                    id="board-next-page-btn"
+                    className="btn btn--secondary btn--sm board-nav-btn"
+                    onClick={onNextPage}
+                    disabled={currentPage >= totalPages}
+                    aria-label="Next page"
+                    title="Next page"
+                  >
+                    <span>Next</span>
+                    <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">
+                      <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" />
+                    </svg>
+                  </button>
+                </div>
+
+                <div className="board-page-controls__actions">
+                  {!isStudent && (
+                    <button
+                      id="board-add-page-btn"
+                      className="board-add-page-btn"
+                      onClick={onAddPage}
+                      aria-label="Add blank page to board document"
+                      title="Add blank page to document (+)"
+                    >
+                      <span className="board-add-page-btn__plus" aria-hidden="true">+</span>
+                      <span>New Page</span>
+                    </button>
+                  )}
+
+                  {onExportPdf && (
+                    <button
+                      id="board-export-pdf-btn"
+                      className="btn btn--ghost btn--sm board-export-pdf-btn"
+                      onClick={onExportPdf}
+                      aria-label="Export all board pages to PDF"
+                      title="Export all pages to PDF"
+                    >
+                      <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">
+                        <path fillRule="evenodd" d="M6 2a2 2 0 00-2 2v12a2 2 0 002 2h8a2 2 0 002-2V7.414A2 2 0 0015.414 6L12 2.586A2 2 0 0010.586 2H6zm5 6a1 1 0 10-2 0v3.586l-1.293-1.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 11.586V8z" clipRule="evenodd" />
+                      </svg>
+                      <span>Export to PDF</span>
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
 
             <footer className="board-footer" role="contentinfo">AI Smart Board</footer>
@@ -329,6 +446,14 @@ export default function AppShell({
             onGoToQuiz={() => setSection('quiz')}
             onGoToNotes={() => setSection('notes')}
             onGoToSessions={() => setSection('sessions')}
+            onOpenNote={(note) => {
+              onLoadBoardDocument?.(note);
+              setSection('board');
+            }}
+            onExportPdfNote={(note) => {
+              const notePages = note.pages && note.pages.length > 0 ? note.pages : [{ text: note.text }];
+              exportBoardDocumentToPdf(notePages, note.title || 'Saved Board Document');
+            }}
             isStudent={isStudent}
           />
         )}
@@ -360,6 +485,14 @@ export default function AppShell({
               notes={savedNotes}
               onDelete={isStudent ? undefined : onDeleteNote}
               onClearAll={isStudent ? undefined : onClearNotes}
+              onOpenNote={(note) => {
+                onLoadBoardDocument?.(note);
+                setSection('board');
+              }}
+              onExportPdfNote={(note) => {
+                const notePages = note.pages && note.pages.length > 0 ? note.pages : [{ text: note.text }];
+                exportBoardDocumentToPdf(notePages, note.title || 'Saved Board Document');
+              }}
               isReadOnly={isStudent}
             />
           </div>
@@ -393,7 +526,7 @@ export default function AppShell({
 /* ══════════════════════════════════════════════════════
    Overview Panel (Main Dashboard with Quick Actions)
    ══════════════════════════════════════════════════════ */
-function OverviewPanel({ savedNotes, boardText, onGoToBoard, onGoToQuiz, onGoToNotes, onGoToSessions, isStudent }) {
+function OverviewPanel({ savedNotes, boardText, onGoToBoard, onGoToQuiz, onGoToNotes, onGoToSessions, onOpenNote, onExportPdfNote, isStudent }) {
   const hasNotes = savedNotes.length > 0;
   const currentWordCount = boardText.trim() ? boardText.trim().split(/\s+/).filter(Boolean).length : 0;
 
@@ -449,7 +582,7 @@ function OverviewPanel({ savedNotes, boardText, onGoToBoard, onGoToQuiz, onGoToN
               <div className="ov-card__hint">{isStudent ? 'View live blackboard stream' : 'Start or continue interactive session'}</div>
             </div>
             <svg className="ov-card__arrow" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-              <path fillRule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clipRule="evenodd" />
+              <path fillRule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414 1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clipRule="evenodd" />
             </svg>
           </button>
 
@@ -522,6 +655,8 @@ function OverviewPanel({ savedNotes, boardText, onGoToBoard, onGoToQuiz, onGoToN
           notes={savedNotes}
           onDelete={() => {}}
           onClearAll={() => {}}
+          onOpenNote={onOpenNote}
+          onExportPdfNote={onExportPdfNote}
           isReadOnly={isStudent}
         />
       </section>

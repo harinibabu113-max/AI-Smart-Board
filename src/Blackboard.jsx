@@ -22,6 +22,13 @@ export default function Blackboard({
   onClear,
   onSaveNote,
   onToggleMic,
+  onStartMic,
+  onStopMic,
+  onExportPdf,
+  canvasData = '',
+  onCanvasChange,
+  currentPage = 1,
+  totalPages = 1,
   editMode = false,
   onToggleEdit,
   onBack,
@@ -30,8 +37,8 @@ export default function Blackboard({
   const canvasRef = useRef(null);
   const boardWrapperRef = useRef(null);
   const isDrawingRef = useRef(false);
-  const lastPosRef = useRef({ x: 0, y: 0 });
-  const [hasStrokes, setHasStrokes] = useState(false);
+  const [userDrawn, setUserDrawn] = useState(false);
+  const hasStrokes = Boolean((canvasData && canvasData.length > 50) || userDrawn);
   const [isMaximized, setIsMaximized] = useState(false);
 
   const hasText = transcribedText.trim().length > 0;
@@ -85,9 +92,27 @@ export default function Blackboard({
       const ctx = canvas.getContext('2d');
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
-    setHasStrokes(false);
+    setUserDrawn(false);
+    if (onCanvasChange) onCanvasChange('');
     if (onClear) onClear();
   };
+
+  /* ---- Restore canvas data on page change ---- */
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (canvasData && canvasData.length > 50) {
+      const img = new Image();
+      img.onload = () => {
+        ctx.drawImage(img, 0, 0, canvas.width / dpr, canvas.height / dpr);
+      };
+      img.src = canvasData;
+    }
+  }, [canvasData]);
 
   /* ---- Canvas resize & DPI scaling ---- */
   useEffect(() => {
@@ -168,7 +193,7 @@ export default function Blackboard({
     ctx.lineTo(pos.x + 0.1, pos.y + 0.1);
     ctx.stroke();
 
-    setHasStrokes(true);
+    setUserDrawn(true);
   }, [editMode, isReadOnly]);
 
   const handlePointerMove = useCallback((e) => {
@@ -196,8 +221,11 @@ export default function Blackboard({
     if (isDrawingRef.current) {
       isDrawingRef.current = false;
       e.target.releasePointerCapture?.(e.pointerId);
+      if (onCanvasChange && canvasRef.current) {
+        onCanvasChange(canvasRef.current.toDataURL());
+      }
     }
-  }, []);
+  }, [onCanvasChange]);
 
   return (
     <div
@@ -283,32 +311,39 @@ export default function Blackboard({
                 <button
                   id="board-mic-btn"
                   className={`board-tool-btn ${isRecording ? 'board-tool-btn--recording' : ''}`}
-                  onClick={onToggleMic}
-                  aria-label={isRecording ? 'Stop speaking' : 'Start speaking'}
+                  onClick={onStartMic || onToggleMic}
+                  disabled={isRecording}
+                  aria-label={isRecording ? 'Speaking in progress' : 'Start speaking'}
                   aria-pressed={isRecording}
-                  title={isRecording ? 'Stop' : 'Start Speaking'}
+                  title={isRecording ? 'Speaking active (en-US)' : 'Start Speaking'}
                 >
-                  {isRecording ? (
-                    <>
-                      <svg viewBox="0 0 16 16" fill="currentColor" width="13" height="13" aria-hidden="true">
-                        <rect x="3" y="3" width="10" height="10" rx="1" />
-                      </svg>
-                      <span>Stop</span>
-                      <span className="toolbar-wave" aria-hidden="true">
-                        {[1,2,3,4,5].map(i => (
-                          <span key={i} className="toolbar-wave__bar" style={{ animationDelay: `${i * 0.1}s` }} />
-                        ))}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" width="13" height="13" aria-hidden="true">
-                        <path d="M8 2a2 2 0 012 2v4a2 2 0 01-4 0V4a2 2 0 012-2z" />
-                        <path d="M12 7a4 4 0 01-8 0M8 11v3M6 14h4" />
-                      </svg>
-                      <span>Start Speaking</span>
-                    </>
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" width="13" height="13" aria-hidden="true">
+                    <path d="M8 2a2 2 0 012 2v4a2 2 0 01-4 0V4a2 2 0 012-2z" />
+                    <path d="M12 7a4 4 0 01-8 0M8 11v3M6 14h4" />
+                  </svg>
+                  <span>Start Speaking</span>
+                  {isRecording && (
+                    <span className="toolbar-wave" aria-hidden="true">
+                      {[1,2,3,4,5].map(i => (
+                        <span key={i} className="toolbar-wave__bar" style={{ animationDelay: `${i * 0.1}s` }} />
+                      ))}
+                    </span>
                   )}
+                </button>
+
+                {/* Stop Speaking */}
+                <button
+                  id="board-mic-stop-btn"
+                  className={`board-tool-btn ${isRecording ? 'board-tool-btn--stop-active' : ''}`}
+                  onClick={onStopMic || onToggleMic}
+                  disabled={!isRecording}
+                  aria-label="Stop speaking"
+                  title="Stop Speaking"
+                >
+                  <svg viewBox="0 0 16 16" fill="currentColor" width="13" height="13" aria-hidden="true">
+                    <rect x="3" y="3" width="10" height="10" rx="1" />
+                  </svg>
+                  <span>Stop Speaking</span>
                 </button>
 
                 {/* Edit Mode Toggle (Stylus Drawing) */}
@@ -391,6 +426,23 @@ export default function Blackboard({
               </button>
             )}
 
+            {/* Export Document to PDF */}
+            {onExportPdf && (
+              <button
+                id="board-toolbar-pdf-btn"
+                className="board-tool-btn"
+                onClick={onExportPdf}
+                aria-label="Export board document to PDF"
+                title="Export Document to PDF"
+              >
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" width="13" height="13" aria-hidden="true">
+                  <path d="M3 2a1 1 0 00-1 1v10a1 1 0 001 1h10a1 1 0 001-1V6.5L9.5 2H3z" />
+                  <path d="M9 2v5h5M8 9v4M6 11l2 2 2-2" />
+                </svg>
+                <span>Export PDF</span>
+              </button>
+            )}
+
             {/* Maximize / Minimize Board */}
             <button
               className="board-tool-btn"
@@ -428,13 +480,18 @@ export default function Blackboard({
           <span className={`board-statusbar__indicator ${isRecording ? 'board-statusbar__indicator--recording' : ''}`} />
           <span className="board-statusbar__text">
             {isRecording
-              ? 'Recording…'
+              ? 'Recording (en-US) · Browser online speech service'
               : editMode && !isReadOnly
               ? 'Stylus Mode (Draw freely)'
               : isReadOnly
               ? 'Student View (Read-Only)'
               : 'Ready'}
           </span>
+          {totalPages > 1 && (
+            <span className="board-statusbar__page" style={{ marginLeft: '1rem', color: '#6dbf85', fontWeight: '600' }}>
+              Page {currentPage} of {totalPages}
+            </span>
+          )}
           {hasText && (
             <span className="board-statusbar__count">
               {transcribedText.trim().split(/\s+/).filter(Boolean).length} words

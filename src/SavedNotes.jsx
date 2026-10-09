@@ -1,23 +1,66 @@
 import './SavedNotes.css';
 
 /**
- * NoteCard — single saved note with text preview, timestamp, and actions.
+ * NoteCard — single saved note with text preview, timestamp, page badge, and actions.
  */
-function NoteCard({ note, onDelete, isReadOnly = false }) {
+function NoteCard({ note, onDelete, onOpen, onExportPdf, isReadOnly = false }) {
   const timeStr = new Date(note.savedAt).toLocaleTimeString([], {
     hour: '2-digit',
     minute: '2-digit',
   });
 
+  const pageCount = note.pages?.length || 1;
+
   return (
     <article
       className="note-card"
-      aria-label={`Saved note from ${timeStr}`}
+      aria-label={`Saved document from ${timeStr}`}
     >
-      <p className="note-card__text">{note.text}</p>
-      <footer className="note-card__footer">
+      <div className="note-card__top">
         <span className="note-card__time">{timeStr}</span>
+        {pageCount > 1 && (
+          <span className="note-card__badge" title={`${pageCount} pages inside this document`}>
+            {pageCount} Pages
+          </span>
+        )}
+      </div>
+
+      <p className="note-card__text">{note.text}</p>
+
+      <footer className="note-card__footer">
         <div className="note-card__actions">
+          {onOpen && (
+            <button
+              id={`note-open-btn-${note.id}`}
+              className="note-card__action-btn note-card__action-btn--primary"
+              aria-label="Open and restore all document pages on board"
+              title="Open all pages on Board"
+              onClick={() => onOpen(note)}
+            >
+              <svg viewBox="0 0 16 16" fill="currentColor" width="13" height="13" aria-hidden="true">
+                <path d="M14 8.5V13a1 1 0 01-1 1H3a1 1 0 01-1-1V3a1 1 0 011-1h4.5v1.5H3v10h10v-5H14z" />
+                <path d="M9.5 2h5v5l-2-2-3.5 3.5-1-1L11.5 4l-2-2z" />
+              </svg>
+              <span>Open</span>
+            </button>
+          )}
+
+          {onExportPdf && (
+            <button
+              id={`note-pdf-btn-${note.id}`}
+              className="note-card__action-btn"
+              aria-label="Export this saved document to PDF"
+              title="Export to PDF"
+              onClick={() => onExportPdf(note)}
+            >
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" width="13" height="13" aria-hidden="true">
+                <path d="M3 2a1 1 0 00-1 1v10a1 1 0 001 1h10a1 1 0 001-1V6.5L9.5 2H3z" />
+                <path d="M9 2v5h5M8 9v4M6 11l2 2 2-2" />
+              </svg>
+              <span>PDF</span>
+            </button>
+          )}
+
           <button
             className="note-card__action-btn"
             aria-label="Copy note to clipboard"
@@ -29,6 +72,7 @@ function NoteCard({ note, onDelete, isReadOnly = false }) {
               <path d="M5 5V3a1 1 0 00-1-1H3a1 1 0 00-1 1v9a1 1 0 001 1h2" />
             </svg>
           </button>
+
           {!isReadOnly && onDelete && (
             <button
               className="note-card__action-btn note-card__action-btn--delete"
@@ -48,15 +92,24 @@ function NoteCard({ note, onDelete, isReadOnly = false }) {
 }
 
 /**
- * SavedNotes — panel displaying all saved session notes.
+ * SavedNotes — panel displaying all saved session notes and multi-page board documents.
  *
  * Props:
- *  - notes      : Array<{ id, text, savedAt }>
- *  - onDelete   : (id) => void
- *  - onClearAll : () => void
- *  - isReadOnly : boolean  — if true (student mode), editing/deleting is disabled
+ *  - notes          : Array<{ id, text, pages?, savedAt }>
+ *  - onDelete       : (id) => void
+ *  - onClearAll     : () => void
+ *  - onOpenNote     : (note) => void
+ *  - onExportPdfNote: (note) => void
+ *  - isReadOnly     : boolean
  */
-export default function SavedNotes({ notes = [], onDelete, onClearAll, isReadOnly = false }) {
+export default function SavedNotes({
+  notes = [],
+  onDelete,
+  onClearAll,
+  onOpenNote,
+  onExportPdfNote,
+  isReadOnly = false,
+}) {
   return (
     <section className="notes-panel" aria-label="Saved notes">
       {notes.length > 0 && !isReadOnly && onClearAll && (
@@ -79,12 +132,19 @@ export default function SavedNotes({ notes = [], onDelete, onClearAll, isReadOnl
             <rect x="9" y="3" width="6" height="4" rx="1" />
           </svg>
           <p className="notes-empty__title">No notes yet</p>
-          <p className="notes-empty__sub">Notes saved from the board will appear here.</p>
+          <p className="notes-empty__sub">Notes and documents saved from the board will appear here.</p>
         </div>
       ) : (
         <div className="notes-grid" role="list">
           {notes.map(note => (
-            <NoteCard key={note.id} note={note} onDelete={onDelete} isReadOnly={isReadOnly} />
+            <NoteCard
+              key={note.id}
+              note={note}
+              onDelete={onDelete}
+              onOpen={onOpenNote}
+              onExportPdf={onExportPdfNote}
+              isReadOnly={isReadOnly}
+            />
           ))}
         </div>
       )}

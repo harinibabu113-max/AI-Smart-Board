@@ -4,6 +4,8 @@ import LandingPage    from './LandingPage';
 import AuthPage       from './AuthPage';
 import AppShell       from './AppShell';
 import ToastContainer from './Toast';
+import { useSpeechRecognition } from './useSpeechRecognition';
+import { exportBoardDocumentToPdf } from './exportPdf';
 
 /* Unique ID helper */
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -42,14 +44,22 @@ export default function App() {
   });
 
   const [theme, setTheme] = useState('dark');
-  const [micStatus, setMicStatus] = useState('idle');
-  const [boardText, setBoardText] = useState(() => {
+
+  // Multi-page board document state
+  const [pages, setPages] = useState(() => {
     try {
-      return localStorage.getItem('smartboard_board_text') || '';
+      const stored = localStorage.getItem('smartboard_board_pages');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+      const legacyText = localStorage.getItem('smartboard_board_text');
+      return [{ id: 'page-1', text: legacyText || '', canvasData: '' }];
     } catch {
-      return '';
+      return [{ id: 'page-1', text: '', canvasData: '' }];
     }
   });
+  const [currentPageIndex, setCurrentPageIndex] = useState(0);
 
   const [savedNotes, setSavedNotes] = useState(() => {
     try {
@@ -62,7 +72,44 @@ export default function App() {
 
   const [toasts, setToasts] = useState([]);
 
-  // Sync board text and notes to localStorage
+  /* ---- Toast helpers ---- */
+  const addToast = useCallback((opts) => {
+    const id = uid();
+    setToasts(prev => [...prev, { id, ...opts }]);
+  }, []);
+
+  const dismissToast = useCallback((id) => {
+    setToasts(prev => prev.filter(t => t.id !== id));
+  }, []);
+
+  // Web Speech API transcript callback
+  const handleTranscriptUpdate = useCallback((newText) => {
+    setPages(prev => {
+      const updated = [...prev];
+      if (updated[currentPageIndex]) {
+        updated[currentPageIndex] = {
+          ...updated[currentPageIndex],
+          text: newText,
+        };
+      }
+      return updated;
+    });
+  }, [currentPageIndex]);
+
+  // Free English Speech-to-Text via Web Speech API
+  const {
+    micStatus,
+    isRecording,
+    startSpeaking,
+    stopSpeaking,
+    updateLatestText,
+  } = useSpeechRecognition({
+    onTranscriptUpdate: handleTranscriptUpdate,
+    onError: addToast,
+    onInfo: addToast,
+  });
+
+  // Sync board pages and legacy text to localStorage
   useEffect(() => {
     try {
       localStorage.setItem('smartboard_saved_notes', JSON.stringify(savedNotes));
@@ -73,11 +120,13 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('smartboard_board_text', boardText);
+      localStorage.setItem('smartboard_board_pages', JSON.stringify(pages));
+      const currentText = pages[currentPageIndex]?.text || '';
+      localStorage.setItem('smartboard_board_text', currentText);
     } catch (err) {
-      console.error('Failed to sync board text to localStorage', err);
+      console.error('Failed to sync board pages to localStorage', err);
     }
-  }, [boardText]);
+  }, [pages, currentPageIndex]);
 
   useEffect(() => {
     try {
@@ -90,16 +139,6 @@ export default function App() {
       console.error('Failed to sync active user to localStorage', err);
     }
   }, [currentUser]);
-
-  /* ---- Toast helpers ---- */
-  const addToast = useCallback((opts) => {
-    const id = uid();
-    setToasts(prev => [...prev, { id, ...opts }]);
-  }, []);
-
-  const dismissToast = useCallback((id) => {
-    setToasts(prev => prev.filter(t => t.id !== id));
-  }, []);
 
   /* ---- Navigation ---- */
   const goToLanding = useCallback(() => setPage('landing'), []);
@@ -146,11 +185,11 @@ export default function App() {
   }, [goToBoard, addToast]);
 
   const handleLogout = useCallback(() => {
+    stopSpeaking();
     setCurrentUser(null);
-    setMicStatus('idle');
     setPage('landing');
     addToast({ type: 'info', message: 'You have been signed out.', duration: 2500 });
-  }, [addToast]);
+  }, [addToast, stopSpeaking]);
 
   /* ---- Theme ---- */
   const handleToggleTheme = useCallback(() => {
@@ -161,41 +200,171 @@ export default function App() {
     });
   }, [addToast]);
 
-  /* ---- Mic toggle (Teacher only) ---- */
-  const handleToggleMic = useCallback(() => {
-    if (currentUser?.role === 'student') return;
-    setMicStatus(prev => {
-      if (prev === 'idle') {
-        addToast({
-          type: 'info',
-          title: 'Voice Recognition',
-          message: 'Microphone is ready. Voice transcription will be available soon.',
-          duration: 4000,
-        });
-        return 'recording';
+  /* ---- Board Text Setter for Active Page ---- */
+  const handleSetBoardText = useCallback((text) => {
+    updateLatestText(text);
+    setPages(prev => {
+      const copy = [...prev];
+      if (copy[currentPageIndex]) {
+        copy[currentPageIndex] = {
+          ...copy[currentPageIndex],
+          text,
+        };
       }
-      addToast({ type: 'info', message: 'Recording stopped.', duration: 2500 });
-      return 'idle';
+      return copy;
     });
-  }, [addToast, currentUser]);
+  }, [currentPageIndex, updateLatestText]);
+
+  /* ---- Web Speech API Handlers (Teacher only) ---- */
+  const handleStartSpeaking = useCallback(() => {
+    if (currentUser?.role === 'student') return;
+    const currentText = pages[currentPageIndex]?.text || '';
+    startSpeaking(currentText);
+  }, [currentUser, pages, currentPageIndex, startSpeaking]);
+
+  const handleStopSpeaking = useCallback(() => {
+    stopSpeaking();
+    addToast({ type: 'info', message: 'Speech recognition stopped.', duration: 2000 });
+  }, [stopSpeaking, addToast]);
+
+  const handleToggleMic = useCallback(() => {
+    if (isRecording) {
+      handleStopSpeaking();
+    } else {
+      handleStartSpeaking();
+    }
+  }, [isRecording, handleStopSpeaking, handleStartSpeaking]);
+
+  /* ---- Multi-Page Operations within One Document ---- */
+  const handleAddPage = useCallback(() => {
+    if (currentUser?.role === 'student') return;
+    if (isRecording) stopSpeaking();
+    const newPage = {
+      id: `page-${Date.now()}`,
+      text: '',
+      canvasData: '',
+    };
+    setPages(prev => {
+      const nextPages = [...prev, newPage];
+      setCurrentPageIndex(nextPages.length - 1);
+      return nextPages;
+    });
+    addToast({
+      type: 'info',
+      title: 'Blank Page Created',
+      message: `Created page ${pages.length + 1} of ${pages.length + 1} inside this board document.`,
+      duration: 2500,
+    });
+  }, [currentUser, isRecording, stopSpeaking, pages.length, addToast]);
+
+  const handlePrevPage = useCallback(() => {
+    if (isRecording) stopSpeaking();
+    setCurrentPageIndex(idx => Math.max(0, idx - 1));
+  }, [isRecording, stopSpeaking]);
+
+  const handleNextPage = useCallback(() => {
+    if (isRecording) stopSpeaking();
+    setCurrentPageIndex(idx => Math.min(pages.length - 1, idx + 1));
+  }, [isRecording, stopSpeaking, pages.length]);
+
+  const handleUpdateCanvas = useCallback((canvasData) => {
+    setPages(prev => {
+      const copy = [...prev];
+      if (copy[currentPageIndex]) {
+        copy[currentPageIndex] = {
+          ...copy[currentPageIndex],
+          canvasData,
+        };
+      }
+      return copy;
+    });
+  }, [currentPageIndex]);
 
   /* ---- Board actions (Teacher only) ---- */
   const handleClearBoard = useCallback(() => {
     if (currentUser?.role === 'student') return;
-    setBoardText('');
-    addToast({ type: 'info', message: 'Board erased.', duration: 2000 });
-  }, [addToast, currentUser]);
+    setPages(prev => {
+      const copy = [...prev];
+      if (copy[currentPageIndex]) {
+        copy[currentPageIndex] = {
+          ...copy[currentPageIndex],
+          text: '',
+          canvasData: '',
+        };
+      }
+      return copy;
+    });
+    addToast({ type: 'info', message: `Page ${currentPageIndex + 1} cleared.`, duration: 2000 });
+  }, [currentUser, currentPageIndex, addToast]);
 
-  /* ---- Saved Notes ---- */
-  const handleSaveNote = useCallback(() => {
+  /* ---- Save Document (Preserves every page together) ---- */
+  const handleSaveDocument = useCallback(() => {
     if (currentUser?.role === 'student') return;
-    if (!boardText.trim()) return;
-    setSavedNotes(prev => [
-      { id: uid(), text: boardText.trim(), savedAt: Date.now() },
-      ...prev,
-    ]);
-    addToast({ type: 'success', title: 'Note Saved', message: 'Note saved to the repository.', duration: 3000 });
-  }, [boardText, addToast, currentUser]);
+    const hasAnyContent = pages.some(
+      p => (p.text && p.text.trim().length > 0) || (p.canvasData && p.canvasData.length > 50)
+    );
+    if (!hasAnyContent) {
+      addToast({
+        type: 'warning',
+        title: 'Empty Document',
+        message: 'The board document has no content to save. Write or draw something first.',
+        duration: 3000,
+      });
+      return;
+    }
+
+    const docTitle = `Board Document (${pages.length} page${pages.length > 1 ? 's' : ''})`;
+    const combinedText = pages
+      .map((p, i) => (pages.length > 1 ? `[Page ${i + 1}]\n${p.text}` : p.text))
+      .filter(Boolean)
+      .join('\n\n');
+
+    const newDoc = {
+      id: uid(),
+      title: docTitle,
+      text: combinedText || 'Visual board content',
+      pages: JSON.parse(JSON.stringify(pages)),
+      savedAt: Date.now(),
+    };
+
+    setSavedNotes(prev => [newDoc, ...prev]);
+    addToast({
+      type: 'success',
+      title: 'Document Saved',
+      message: `Preserved all ${pages.length} page${pages.length > 1 ? 's' : ''} together in Saved Notes.`,
+      duration: 3500,
+    });
+  }, [currentUser, pages, addToast]);
+
+  /* ---- Load Document (Restores all pages and their content) ---- */
+  const handleLoadBoardDocument = useCallback((doc) => {
+    if (isRecording) stopSpeaking();
+    if (doc.pages && Array.isArray(doc.pages) && doc.pages.length > 0) {
+      setPages(JSON.parse(JSON.stringify(doc.pages)));
+      setCurrentPageIndex(0);
+    } else if (doc.text) {
+      setPages([{ id: 'page-1', text: doc.text, canvasData: '' }]);
+      setCurrentPageIndex(0);
+    }
+    setPage('board');
+    addToast({
+      type: 'info',
+      title: 'Document Restored',
+      message: `Restored board document with ${doc.pages ? doc.pages.length : 1} page${(doc.pages ? doc.pages.length : 1) > 1 ? 's' : ''}.`,
+      duration: 3000,
+    });
+  }, [isRecording, stopSpeaking, addToast]);
+
+  /* ---- Export to PDF (All pages in order on separate PDF pages) ---- */
+  const handleExportPdf = useCallback(() => {
+    exportBoardDocumentToPdf(pages, 'AI Smart Board Document');
+    addToast({
+      type: 'info',
+      title: 'PDF Export Preview',
+      message: 'Print preview opened. Select "Save as PDF" to save every page in sequence.',
+      duration: 4000,
+    });
+  }, [pages, addToast]);
 
   const handleDeleteNote = useCallback((id) => {
     if (currentUser?.role === 'student') return;
@@ -230,14 +399,28 @@ export default function App() {
 
       {(page === 'board' || page === 'dashboard' || page === 'app') && (
         <AppShell
-          boardText={boardText}
-          setBoardText={setBoardText}
+          pages={pages}
+          currentPageIndex={currentPageIndex}
+          currentPage={currentPageIndex + 1}
+          totalPages={pages.length}
+          boardText={pages[currentPageIndex]?.text || ''}
+          setBoardText={handleSetBoardText}
+          canvasData={pages[currentPageIndex]?.canvasData || ''}
+          onUpdateCanvas={handleUpdateCanvas}
+          onAddPage={handleAddPage}
+          onPrevPage={handlePrevPage}
+          onNextPage={handleNextPage}
+          onExportPdf={handleExportPdf}
+          onLoadBoardDocument={handleLoadBoardDocument}
           micStatus={micStatus}
-          theme={theme}
+          isRecording={isRecording}
+          onStartMic={handleStartSpeaking}
+          onStopMic={handleStopSpeaking}
           onToggleMic={handleToggleMic}
+          theme={theme}
           onToggleTheme={handleToggleTheme}
           onClear={handleClearBoard}
-          onSaveNote={handleSaveNote}
+          onSaveNote={handleSaveDocument}
           savedNotes={savedNotes}
           onDeleteNote={handleDeleteNote}
           onClearNotes={handleClearNotes}
