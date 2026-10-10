@@ -5,7 +5,6 @@ import AuthPage       from './AuthPage';
 import AppShell       from './AppShell';
 import ToastContainer from './Toast';
 import { useSpeechRecognition } from './useSpeechRecognition';
-import { exportBoardDocumentToPdf } from './exportPdf';
 
 /* Unique ID helper */
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -336,6 +335,23 @@ export default function App() {
     });
   }, [currentUser, pages, addToast]);
 
+  const handleSaveSummary = useCallback((summary) => {
+    if (currentUser?.role === 'student') return;
+    const savedAt = Date.now();
+    setSavedNotes(prev => [{
+      id: uid(),
+      title: `AI Summary — ${new Date(savedAt).toLocaleDateString()}`,
+      text: summary,
+      savedAt,
+    }, ...prev]);
+    addToast({
+      type: 'success',
+      title: 'Summary Saved',
+      message: 'The AI summary was added to Saved Notes.',
+      duration: 3000,
+    });
+  }, [currentUser, addToast]);
+
   /* ---- Load Document (Restores all pages and their content) ---- */
   const handleLoadBoardDocument = useCallback((doc) => {
     if (isRecording) stopSpeaking();
@@ -354,17 +370,6 @@ export default function App() {
       duration: 3000,
     });
   }, [isRecording, stopSpeaking, addToast]);
-
-  /* ---- Export to PDF (All pages in order on separate PDF pages) ---- */
-  const handleExportPdf = useCallback(() => {
-    exportBoardDocumentToPdf(pages, 'AI Smart Board Document');
-    addToast({
-      type: 'info',
-      title: 'PDF Export Preview',
-      message: 'Print preview opened. Select "Save as PDF" to save every page in sequence.',
-      duration: 4000,
-    });
-  }, [pages, addToast]);
 
   const handleDeleteNote = useCallback((id) => {
     if (currentUser?.role === 'student') return;
@@ -410,7 +415,6 @@ export default function App() {
           onAddPage={handleAddPage}
           onPrevPage={handlePrevPage}
           onNextPage={handleNextPage}
-          onExportPdf={handleExportPdf}
           onLoadBoardDocument={handleLoadBoardDocument}
           micStatus={micStatus}
           isRecording={isRecording}
@@ -421,6 +425,7 @@ export default function App() {
           onToggleTheme={handleToggleTheme}
           onClear={handleClearBoard}
           onSaveNote={handleSaveDocument}
+          onSaveSummary={handleSaveSummary}
           savedNotes={savedNotes}
           onDeleteNote={handleDeleteNote}
           onClearNotes={handleClearNotes}

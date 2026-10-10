@@ -24,11 +24,15 @@ export default function Blackboard({
   onToggleMic,
   onStartMic,
   onStopMic,
-  onExportPdf,
+  onSaveSummary,
   canvasData = '',
   onCanvasChange,
+  pages = [],
   currentPage = 1,
   totalPages = 1,
+  onAddPage,
+  onPrevPage,
+  onNextPage,
   editMode = false,
   onToggleEdit,
   onBack,
@@ -40,10 +44,78 @@ export default function Blackboard({
   const [userDrawn, setUserDrawn] = useState(false);
   const hasStrokes = Boolean((canvasData && canvasData.length > 50) || userDrawn);
   const [isMaximized, setIsMaximized] = useState(false);
+  const [isSummaryOpen, setIsSummaryOpen] = useState(false);
+  const [isSummaryLoading, setIsSummaryLoading] = useState(false);
+  const [summary, setSummary] = useState('');
+  const [summaryError, setSummaryError] = useState('');
+  const [copyMessage, setCopyMessage] = useState('');
 
   const hasText = transcribedText.trim().length > 0;
   const isRecording = micStatus === 'recording';
   const canErase = !isReadOnly && (hasText || hasStrokes);
+
+  const handleSummarize = useCallback(async () => {
+    setIsSummaryOpen(true);
+    setSummary('');
+    setSummaryError('');
+    setCopyMessage('');
+
+    const lessonText = pages.length
+      ? pages
+        .map((page, index) => {
+          const text = typeof page?.text === 'string' ? page.text.trim() : '';
+          return text ? `[Page ${index + 1}]\n${text}` : '';
+        })
+        .filter(Boolean)
+        .join('\n\n')
+      : transcribedText.trim();
+
+    if (!lessonText) {
+      setSummaryError('There is no lesson text to summarize. Add spoken or typed text to the board first.');
+      return;
+    }
+
+    setIsSummaryLoading(true);
+    try {
+      const response = await fetch('http://localhost:3001/api/summarize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: lessonText }),
+      });
+      const result = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        throw new Error(
+          typeof result?.error === 'string'
+            ? result.error
+            : `The summarization service returned an error (HTTP ${response.status}).`
+        );
+      }
+
+      if (typeof result?.summary !== 'string' || !result.summary.trim()) {
+        throw new Error('Gemini returned an empty summary. Please retry.');
+      }
+
+      setSummary(result.summary.trim());
+    } catch (error) {
+      setSummaryError(
+        error instanceof TypeError
+          ? 'Could not connect to the summarization backend. Start the backend and check that it is running on port 3001.'
+          : error.message || 'The summary could not be generated. Please retry.'
+      );
+    } finally {
+      setIsSummaryLoading(false);
+    }
+  }, [pages, transcribedText]);
+
+  const handleCopySummary = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(summary);
+      setCopyMessage('Summary copied to clipboard.');
+    } catch {
+      setCopyMessage('Clipboard access is unavailable. Select and copy the summary text instead.');
+    }
+  }, [summary]);
 
   const handleToggleMaximize = useCallback(async () => {
     const boardWrapper = boardWrapperRef.current;
@@ -426,22 +498,61 @@ export default function Blackboard({
               </button>
             )}
 
-            {/* Export Document to PDF */}
-            {onExportPdf && (
+            <div className="board-toolbar__page-controls" role="group" aria-label="Page navigation">
               <button
-                id="board-toolbar-pdf-btn"
-                className="board-tool-btn"
-                onClick={onExportPdf}
-                aria-label="Export board document to PDF"
-                title="Export Document to PDF"
+                id="board-prev-page-btn"
+                className="board-tool-btn board-page-control-btn"
+                onClick={onPrevPage}
+                disabled={currentPage <= 1}
+                aria-label="Previous page"
+                title="Previous page"
               >
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" width="13" height="13" aria-hidden="true">
-                  <path d="M3 2a1 1 0 00-1 1v10a1 1 0 001 1h10a1 1 0 001-1V6.5L9.5 2H3z" />
-                  <path d="M9 2v5h5M8 9v4M6 11l2 2 2-2" />
-                </svg>
-                <span>Export PDF</span>
+                {'<'}
               </button>
-            )}
+              <button
+                id="board-add-page-btn"
+                className="board-tool-btn board-page-control-btn"
+                onClick={onAddPage}
+                disabled={isReadOnly || !onAddPage}
+                aria-label="Add a new page"
+                title={isReadOnly ? 'Students cannot add pages' : 'Add a new page'}
+              >
+                +
+              </button>
+              <button
+                id="board-next-page-btn"
+                className="board-tool-btn board-page-control-btn"
+                onClick={onNextPage}
+                disabled={currentPage >= totalPages}
+                aria-label="Next page"
+                title="Next page"
+              >
+                {'>'}
+              </button>
+              <span
+                id="board-page-indicator"
+                className="board-toolbar__page-indicator"
+                aria-live="polite"
+                aria-label={`Page ${currentPage} of ${totalPages}`}
+              >
+                Page {currentPage} of {totalPages}
+              </span>
+            </div>
+
+            <button
+              id="board-ai-summary-btn"
+              className="board-tool-btn board-summary-btn"
+              onClick={handleSummarize}
+              disabled={isSummaryLoading}
+              aria-label="AI Summarization"
+              title="AI Summarization"
+            >
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" width="13" height="13" aria-hidden="true">
+                <path d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3M3.4 3.4l2.1 2.1m5 5 2.1 2.1m0-9.2-2.1 2.1m-5 5-2.1 2.1" />
+                <circle cx="8" cy="8" r="2.5" />
+              </svg>
+              <span>AI Summarization</span>
+            </button>
 
             {/* Maximize / Minimize Board */}
             <button
@@ -499,6 +610,80 @@ export default function Blackboard({
           )}
         </div>
       </div>
+
+      {isSummaryOpen && (
+        <div className="board-summary-backdrop" onClick={() => setIsSummaryOpen(false)}>
+          <section
+            className="board-summary-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="board-summary-title"
+            onClick={event => event.stopPropagation()}
+          >
+            <header className="board-summary-dialog__header">
+              <div>
+                <h2 id="board-summary-title">AI Summarization</h2>
+                <p>Exam-friendly study notes from all pages of this board.</p>
+              </div>
+              <button
+                className="board-summary-dialog__close"
+                onClick={() => setIsSummaryOpen(false)}
+                aria-label="Close summary"
+                title="Close"
+              >
+                ×
+              </button>
+            </header>
+
+            <div className="board-summary-dialog__body" aria-live="polite">
+              {isSummaryLoading ? (
+                <div className="board-summary-loading" role="status">
+                  <span className="board-summary-loading__spinner" aria-hidden="true" />
+                  <span>Gemini is organizing your study notes…</span>
+                </div>
+              ) : summary ? (
+                <div className="board-summary-text">{summary}</div>
+              ) : summaryError ? (
+                <p className="board-summary-error" role="alert">{summaryError}</p>
+              ) : null}
+            </div>
+
+            {copyMessage && <p className="board-summary-copy-message" role="status">{copyMessage}</p>}
+
+            <footer className="board-summary-dialog__footer">
+              {!isSummaryLoading && summary && (
+                <>
+                  <button className="btn btn--secondary btn--sm" onClick={handleCopySummary}>
+                    Copy Summary
+                  </button>
+                  {!isReadOnly && onSaveSummary && (
+                    <button
+                      className="btn btn--primary btn--sm"
+                      onClick={() => {
+                        onSaveSummary(summary);
+                        setIsSummaryOpen(false);
+                      }}
+                    >
+                      Save to Notes
+                    </button>
+                  )}
+                </>
+              )}
+              {!isSummaryLoading && summaryError && summaryError.startsWith('There is no lesson text') === false && (
+                <button className="btn btn--primary btn--sm" onClick={handleSummarize}>
+                  Retry
+                </button>
+              )}
+              <button
+                className="btn btn--ghost btn--sm"
+                onClick={() => setIsSummaryOpen(false)}
+              >
+                Close
+              </button>
+            </footer>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

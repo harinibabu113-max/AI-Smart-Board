@@ -2,20 +2,6 @@ import { useState, useCallback } from 'react';
 import Blackboard from './Blackboard';
 import './BoardPage.css';
 
-/**
- * BoardPage — full-screen Smart Board experience.
- *
- * Props:
- *  - boardText      : string
- *  - setBoardText   : (text: string) => void
- *  - micStatus      : 'idle' | 'recording'
- *  - theme          : 'dark' | 'light'
- *  - onToggleMic    : () => void
- *  - onToggleTheme  : () => void
- *  - onClear        : () => void
- *  - onSaveNote     : () => void
- *  - onGoBack       : () => void  — returns to dashboard
- */
 export default function BoardPage({
   _pages = [],
   currentPage = 1,
@@ -27,7 +13,7 @@ export default function BoardPage({
   onAddPage,
   onPrevPage,
   onNextPage,
-  onExportPdf,
+  onSaveSummary,
   micStatus = 'idle',
   theme,
   onToggleMic,
@@ -41,15 +27,13 @@ export default function BoardPage({
   onLogout,
 }) {
   const [editMode, setEditMode] = useState(false);
-  const handleToggleEdit = useCallback(() => setEditMode(m => !m), []);
-
-  const handleInput = useCallback((e) => {
-    setBoardText(e.target.value);
+  const handleToggleEdit = useCallback(() => setEditMode(mode => !mode), []);
+  const handleInput = useCallback((event) => {
+    setBoardText(event.target.value);
   }, [setBoardText]);
 
   return (
     <div className="board-page" data-theme={theme}>
-      {/* ── Top Bar ── */}
       <header className="board-topbar" role="banner">
         <div className="board-topbar__left">
           <button
@@ -63,7 +47,6 @@ export default function BoardPage({
               <path fillRule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clipRule="evenodd" />
             </svg>
           </button>
-
           <div className="board-topbar__brand">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="18" height="18" aria-hidden="true" style={{ color: 'var(--accent)' }}>
               <rect x="2" y="4" width="20" height="14" rx="1" />
@@ -74,7 +57,6 @@ export default function BoardPage({
         </div>
 
         <div className="board-topbar__right">
-          {/* Teacher info + Logout */}
           {teacherEmail && (
             <div className="board-topbar__teacher">
               <span className="board-topbar__teacher-email" title={teacherEmail}>
@@ -83,21 +65,13 @@ export default function BoardPage({
                 </svg>
                 {teacherEmail}
               </span>
-              <button
-                className="icon-btn"
-                id="board-logout-btn"
-                onClick={onLogout}
-                aria-label="Sign out"
-                title="Sign out"
-              >
+              <button className="icon-btn" id="board-logout-btn" onClick={onLogout} aria-label="Sign out" title="Sign out">
                 <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">
                   <path fillRule="evenodd" d="M3 3a1 1 0 00-1 1v12a1 1 0 102 0V4a1 1 0 00-1-1zm10.293 9.293a1 1 0 001.414 1.414l3-3a1 1 0 000-1.414l-3-3a1 1 0 10-1.414 1.414L14.586 9H7a1 1 0 100 2h7.586l-1.293 1.293z" clipRule="evenodd" />
                 </svg>
               </button>
             </div>
           )}
-
-          {/* Theme toggle */}
           <button
             id="theme-toggle-btn"
             className={`icon-btn ${theme === 'light' ? 'icon-btn--active' : ''}`}
@@ -118,7 +92,6 @@ export default function BoardPage({
         </div>
       </header>
 
-      {/* ── Board + Input + Page Controls ── */}
       <div className="board-page__workspace">
         <Blackboard
           transcribedText={boardText}
@@ -128,16 +101,19 @@ export default function BoardPage({
           onToggleMic={onToggleMic}
           onStartMic={onStartMic}
           onStopMic={onStopMic}
-          onExportPdf={onExportPdf}
+          onSaveSummary={onSaveSummary}
           canvasData={canvasData}
           onCanvasChange={onUpdateCanvas}
+          pages={_pages}
           currentPage={currentPage}
           totalPages={totalPages}
+          onAddPage={onAddPage}
+          onPrevPage={onPrevPage}
+          onNextPage={onNextPage}
           editMode={editMode}
           onToggleEdit={handleToggleEdit}
         />
 
-        {/* Text input below the board */}
         <div className="board-input-zone">
           <label htmlFor="board-text-input" className="sr-only">Type text to appear on the board</label>
           <svg className="board-input-zone__icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" width="15" height="15">
@@ -155,94 +131,14 @@ export default function BoardPage({
             spellCheck="false"
           />
           {boardText.trim() && (
-            <button
-              className="btn btn--ghost btn--sm"
-              onClick={onSaveNote}
-              id="board-input-save-btn"
-              aria-label="Save current board content as a note"
-            >
+            <button className="btn btn--ghost btn--sm" onClick={onSaveNote} id="board-input-save-btn" aria-label="Save current board content as a note">
               Save Note
             </button>
           )}
         </div>
-
-        {/* ── Page Navigation & Document Controls Bar (Bottom of New Board) ── */}
-        <div className="board-page-controls" role="toolbar" aria-label="Page navigation and document actions">
-          <div className="board-page-controls__nav">
-            <button
-              id="board-prev-page-btn"
-              className="btn btn--secondary btn--sm board-nav-btn"
-              onClick={onPrevPage}
-              disabled={currentPage <= 1}
-              aria-label="Previous page"
-              title="Previous page"
-            >
-              <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">
-                <path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" />
-              </svg>
-              <span>Previous</span>
-            </button>
-
-            <span
-              id="board-page-indicator"
-              className="board-page-indicator"
-              aria-live="polite"
-              aria-label={`Page ${currentPage} of ${totalPages}`}
-            >
-              Page {currentPage} of {totalPages}
-            </span>
-
-            <button
-              id="board-next-page-btn"
-              className="btn btn--secondary btn--sm board-nav-btn"
-              onClick={onNextPage}
-              disabled={currentPage >= totalPages}
-              aria-label="Next page"
-              title="Next page"
-            >
-              <span>Next</span>
-              <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">
-                <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" />
-              </svg>
-            </button>
-          </div>
-
-          <div className="board-page-controls__actions">
-            {onAddPage && (
-              <button
-                id="board-add-page-btn"
-                className="board-add-page-btn"
-                onClick={onAddPage}
-                aria-label="Add blank page to board document"
-                title="Add blank page to document (+)"
-              >
-                <span className="board-add-page-btn__plus" aria-hidden="true">+</span>
-                <span>New Page</span>
-              </button>
-            )}
-
-            {onExportPdf && (
-              <button
-                id="board-export-pdf-btn"
-                className="btn btn--ghost btn--sm board-export-pdf-btn"
-                onClick={onExportPdf}
-                aria-label="Export all board pages to PDF"
-                title="Export all pages to PDF"
-              >
-                <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14" aria-hidden="true">
-                  <path fillRule="evenodd" d="M6 2a2 2 0 00-2 2v12a2 2 0 002 2h8a2 2 0 002-2V7.414A2 2 0 0015.414 6L12 2.586A2 2 0 0010.586 2H6zm5 6a1 1 0 10-2 0v3.586l-1.293-1.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 11.586V8z" clipRule="evenodd" />
-                </svg>
-                <span>Export to PDF</span>
-              </button>
-            )}
-          </div>
-        </div>
       </div>
 
-      {/* ── Footer ── */}
-      <footer className="board-footer" role="contentinfo">
-        AI Smart Board
-      </footer>
+      <footer className="board-footer" role="contentinfo">AI Smart Board</footer>
     </div>
   );
 }

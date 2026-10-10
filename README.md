@@ -1,16 +1,22 @@
-# React + Vite
+# AI Smart Board
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+## Run the app locally
 
-Currently, two official plugins are available:
+1. Keep `GEMINI_API_KEY` in the root `.env` file. Do not add it to frontend variables or commit it.
+2. In one terminal, from the project root, start the backend:
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+   ```powershell
+   npm start --prefix backend
+   ```
 
-## React Compiler
+3. In a second terminal, from the project root, start the frontend:
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+   ```powershell
+   npm run dev
+   ```
 
-## Expanding the Oxlint configuration
+4. Open the local Vite URL printed by the frontend. The backend health check is available at `http://localhost:3001/api/health`.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+In the board toolbar, select **AI Summarization** to create notes from text on every page. You can copy the notes or save them to **Saved Notes**. Drawings are kept unchanged; summaries use typed or transcribed lesson text.
+
+The Gemini API key is read by the Express backend only. It is never sent to the browser. The `.gitignore` rules exclude local environment files.
