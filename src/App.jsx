@@ -5,6 +5,7 @@ import AuthPage       from './AuthPage';
 import AppShell       from './AppShell';
 import ToastContainer from './Toast';
 import { useSpeechRecognition } from './useSpeechRecognition';
+import { cleanStudyNotes } from './formatNotes';
 
 /* Unique ID helper */
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -297,9 +298,26 @@ export default function App() {
   }, [currentUser, currentPageIndex, addToast]);
 
   /* ---- Save Document (Preserves every page together) ---- */
-  const handleSaveDocument = useCallback(() => {
+  /* ---- Replace Board Content with AI Summary ---- */
+  const handleReplaceBoardWithSummary = useCallback((summaryText) => {
+    const cleanText = cleanStudyNotes(summaryText);
+    updateLatestText(cleanText);
+    setPages(prev => prev.map((boardPage, index) => (
+      index === currentPageIndex
+        ? { ...boardPage, text: cleanText }
+        : boardPage
+    )));
+  }, [currentPageIndex, updateLatestText]);
+
+  /* ---- Save Document (Preserves every page together) ---- */
+  const handleSaveDocument = useCallback((currentBoardText) => {
     if (currentUser?.role === 'student') return;
-    const hasAnyContent = pages.some(
+    const currentPages = pages.map((boardPage, index) => (
+      index === currentPageIndex && typeof currentBoardText === 'string'
+        ? { ...boardPage, text: currentBoardText }
+        : boardPage
+    ));
+    const hasAnyContent = currentPages.some(
       p => (p.text && p.text.trim().length > 0) || (p.canvasData && p.canvasData.length > 50)
     );
     if (!hasAnyContent) {
@@ -312,17 +330,20 @@ export default function App() {
       return;
     }
 
-    const docTitle = `Board Document (${pages.length} page${pages.length > 1 ? 's' : ''})`;
-    const combinedText = pages
+    const firstLine = (currentPages[0]?.text || '').trim().split('\n')[0].replace(/^[•\-\*]\s*/, '').slice(0, 42).trim();
+    const docTitle = firstLine ? firstLine : `Board Document (${currentPages.length} page${currentPages.length > 1 ? 's' : ''})`;
+    const combinedText = currentPages
       .map((p, i) => (pages.length > 1 ? `[Page ${i + 1}]\n${p.text}` : p.text))
       .filter(Boolean)
       .join('\n\n');
 
+    const cleanText = cleanStudyNotes(combinedText);
+
     const newDoc = {
       id: uid(),
       title: docTitle,
-      text: combinedText || 'Visual board content',
-      pages: JSON.parse(JSON.stringify(pages)),
+      text: cleanText || 'Visual board content',
+      pages: JSON.parse(JSON.stringify(currentPages)),
       savedAt: Date.now(),
     };
 
@@ -330,18 +351,20 @@ export default function App() {
     addToast({
       type: 'success',
       title: 'Document Saved',
-      message: `Preserved all ${pages.length} page${pages.length > 1 ? 's' : ''} together in Saved Notes.`,
+      message: `Preserved all ${currentPages.length} page${currentPages.length > 1 ? 's' : ''} together in Saved Notes.`,
       duration: 3500,
     });
-  }, [currentUser, pages, addToast]);
+  }, [currentUser, pages, currentPageIndex, addToast]);
 
   const handleSaveSummary = useCallback((summary) => {
     if (currentUser?.role === 'student') return;
     const savedAt = Date.now();
+    const cleanText = cleanStudyNotes(summary);
+    const firstLine = cleanText.split('\n')[0].replace(/^[•\-\*]\s*/, '').slice(0, 42).trim();
     setSavedNotes(prev => [{
       id: uid(),
-      title: `AI Summary — ${new Date(savedAt).toLocaleDateString()}`,
-      text: summary,
+      title: firstLine ? `AI Summary — ${firstLine}` : `AI Summary — ${new Date(savedAt).toLocaleDateString()}`,
+      text: cleanText,
       savedAt,
     }, ...prev]);
     addToast({
@@ -410,6 +433,7 @@ export default function App() {
           totalPages={pages.length}
           boardText={pages[currentPageIndex]?.text || ''}
           setBoardText={handleSetBoardText}
+          onReplaceBoardWithSummary={handleReplaceBoardWithSummary}
           canvasData={pages[currentPageIndex]?.canvasData || ''}
           onUpdateCanvas={handleUpdateCanvas}
           onAddPage={handleAddPage}

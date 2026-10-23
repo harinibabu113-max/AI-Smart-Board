@@ -15,8 +15,26 @@ const MODEL = "gemini-3.8-flash";
 app.use(cors());
 app.use(express.json({ limit: "2mb" }));
 
-const apiKey = process.env.GEMINI_API_KEY;
+const apiKey = process.env.GEMINI_API_KEY ? process.env.GEMINI_API_KEY.trim() : null;
 const ai = apiKey ? new GoogleGenAI({ apiKey }) : null;
+
+function sanitizeStudyNotes(raw) {
+  if (typeof raw !== "string") return "";
+  return raw
+    .replace(/\r\n/g, "\n")
+    .replace(/```[a-z]*\n?/gi, "")
+    .replace(/^[ \t]*#{1,6}[ \t]*/gm, "")
+    .replace(/\*{2,3}(.*?)\*{2,3}/g, "$1")
+    .replace(/_{2,3}(.*?)_{2,3}/g, "$1")
+    .replace(/(^|[^\*])\*(?!\*)([^\*\n]+?)\*(?!\*)/g, "$1$2")
+    .replace(/(^|[^_])_(?!_)([^_\n]+?)_(?!_)/g, "$1$2")
+    .replace(/^[ \t]*[\*\-\+][ \t]+/gm, "• ")
+    .replace(/^[ \t]*•[ \t]*/gm, "• ")
+    .replace(/`+/g, "")
+    .replace(/^[ \t]*[-*_]{3,}[ \t]*$/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
 
 app.get("/api/health", (_req, res) => {
   res.json({
@@ -43,24 +61,31 @@ app.post("/api/summarize", async (req, res) => {
   try {
     const response = await ai.models.generateContent({
       model: MODEL,
-      contents: `Create clear, well-organized, exam-friendly study notes from the lesson text below.
+      contents: `You are an AI Smart Board assistant. Convert the lesson text below into clean, exam-friendly study notes.
 
-Requirements:
-- Remove filler phrases, repeated sentences, false starts, and unnecessary speech.
-- Use meaningful headings, bullet points, and numbered steps where appropriate.
-- Preserve important definitions, concepts, facts, formulas, examples, and conclusions.
-- Keep page information and the original order when useful.
-- Do not invent facts or add information absent from the lesson.
-- If something is unclear or missing, do not guess.
+Formatting requirements:
+- Put a concise, descriptive main topic title on the very first line.
+- Organize the content into logical sections with clear headings (e.g. Core Concept, Working Process, Key Principles, Advantages).
+- Use bullet points starting with the bullet character '• ' for lists, key takeaways, and working steps.
+- Preserve key definitions, formulas, facts, and conclusions accurately.
+- Remove filler words, repeated phrases, false starts, and teacher banter.
+- CRITICAL: Do NOT use raw Markdown formatting. Do NOT use '#', '##', '###', '**', '*', '__', or backticks. Headings must be plain text on their own line without hashes or bold asterisks. Lists must use '• ' instead of asterisks or dashes.
 
 Lesson text:
 ${text}`,
     });
 
-    const summary = response.text?.trim();
-    if (!summary) {
+    const rawSummary = response.text?.trim();
+    if (!rawSummary) {
       return res.status(502).json({
         error: "Gemini returned an empty summary. Please retry.",
+      });
+    }
+
+    const summary = sanitizeStudyNotes(rawSummary);
+    if (!summary) {
+      return res.status(502).json({
+        error: "The generated summary was empty after formatting. Please retry.",
       });
     }
 

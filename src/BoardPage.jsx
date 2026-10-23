@@ -8,6 +8,7 @@ export default function BoardPage({
   totalPages = 1,
   boardText = '',
   setBoardText,
+  onReplaceBoardWithSummary,
   canvasData = '',
   onUpdateCanvas,
   onAddPage,
@@ -95,6 +96,8 @@ export default function BoardPage({
       <div className="board-page__workspace">
         <Blackboard
           transcribedText={boardText}
+          onTextChange={setBoardText}
+          onReplaceBoardWithSummary={onReplaceBoardWithSummary}
           micStatus={micStatus}
           onClear={onClear}
           onSaveNote={onSaveNote}
@@ -104,7 +107,6 @@ export default function BoardPage({
           onSaveSummary={onSaveSummary}
           canvasData={canvasData}
           onCanvasChange={onUpdateCanvas}
-          pages={_pages}
           currentPage={currentPage}
           totalPages={totalPages}
           onAddPage={onAddPage}
@@ -131,7 +133,7 @@ export default function BoardPage({
             spellCheck="false"
           />
           {boardText.trim() && (
-            <button className="btn btn--ghost btn--sm" onClick={onSaveNote} id="board-input-save-btn" aria-label="Save current board content as a note">
+            <button className="btn btn--ghost btn--sm" onClick={() => onSaveNote(boardText)} id="board-input-save-btn" aria-label="Save current board content as a note">
               Save Note
             </button>
           )}

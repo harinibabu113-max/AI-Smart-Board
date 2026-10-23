@@ -52,6 +52,7 @@ export default function AppShell({
   totalPages = 1,
   boardText = '',
   setBoardText,
+  onReplaceBoardWithSummary,
   canvasData = '',
   onUpdateCanvas,
   onAddPage,
@@ -290,6 +291,8 @@ export default function AppShell({
             <div className="app-board-workspace">
               <Blackboard
                 transcribedText={boardText}
+                onTextChange={setBoardText}
+                onReplaceBoardWithSummary={onReplaceBoardWithSummary}
                 micStatus={micStatus}
                 onClear={onClear}
                 onSaveNote={onSaveNote}
@@ -299,7 +302,6 @@ export default function AppShell({
                 onSaveSummary={onSaveSummary}
                 canvasData={canvasData}
                 onCanvasChange={onUpdateCanvas}
-                pages={pages}
                 currentPage={currentPage}
                 totalPages={totalPages}
                 onAddPage={isStudent ? undefined : onAddPage}
@@ -335,7 +337,7 @@ export default function AppShell({
                   {hasText && (
                     <button
                       className="btn btn--ghost btn--sm"
-                      onClick={onSaveNote}
+                      onClick={() => onSaveNote(boardText)}
                       id="board-input-save-btn"
                       aria-label="Save current board content as a note"
                     >

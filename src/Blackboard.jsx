@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
+import { cleanStudyNotes, formatStudyNotesHtml } from './formatNotes';
 import './Blackboard.css';
 
 /**
@@ -6,18 +7,34 @@ import './Blackboard.css';
  * Fills the available workspace height.
  *
  * Props:
- *  - transcribedText : string
- *  - micStatus       : 'idle' | 'recording'
- *  - onClear         : () => void
- *  - onSaveNote      : () => void
- *  - onToggleMic     : () => void
- *  - editMode        : boolean
- *  - onToggleEdit    : () => void
- *  - onBack          : () => void  — optional back-to-overview control
- *  - isReadOnly      : boolean     — if true (student mode), drawing & editing controls are disabled
+ *  - transcribedText           : string
+ *  - onTextChange              : (text: string) => void
+ *  - onReplaceBoardWithSummary : (summary: string) => void
+ *  - onShowToast               : (toast: object) => void
+ *  - micStatus                 : 'idle' | 'recording'
+ *  - onClear                   : () => void
+ *  - onSaveNote                : () => void
+ *  - onToggleMic               : () => void
+ *  - onStartMic                : () => void
+ *  - onStopMic                 : () => void
+ *  - onSaveSummary             : (summary: string) => void
+ *  - canvasData                : string
+ *  - onCanvasChange            : (dataUrl: string) => void
+ *  - currentPage               : number
+ *  - totalPages                : number
+ *  - onAddPage                 : () => void
+ *  - onPrevPage                : () => void
+ *  - onNextPage                : () => void
+ *  - editMode                  : boolean
+ *  - onToggleEdit              : () => void
+ *  - onBack                    : () => void
+ *  - isReadOnly                : boolean
  */
 export default function Blackboard({
   transcribedText = '',
+  onTextChange,
+  onReplaceBoardWithSummary,
+  onShowToast,
   micStatus = 'idle',
   onClear,
   onSaveNote,
@@ -27,7 +44,6 @@ export default function Blackboard({
   onSaveSummary,
   canvasData = '',
   onCanvasChange,
-  pages = [],
   currentPage = 1,
   totalPages = 1,
   onAddPage,
@@ -40,38 +56,69 @@ export default function Blackboard({
 }) {
   const canvasRef = useRef(null);
   const boardWrapperRef = useRef(null);
+  const textAreaRef = useRef(null);
   const isDrawingRef = useRef(false);
+  const lastPosRef = useRef({ x: 0, y: 0 });
+  const isFocusedRef = useRef(false);
+
   const [userDrawn, setUserDrawn] = useState(false);
   const hasStrokes = Boolean((canvasData && canvasData.length > 50) || userDrawn);
   const [isMaximized, setIsMaximized] = useState(false);
-  const [isSummaryOpen, setIsSummaryOpen] = useState(false);
   const [isSummaryLoading, setIsSummaryLoading] = useState(false);
-  const [summary, setSummary] = useState('');
   const [summaryError, setSummaryError] = useState('');
-  const [copyMessage, setCopyMessage] = useState('');
 
   const hasText = transcribedText.trim().length > 0;
   const isRecording = micStatus === 'recording';
   const canErase = !isReadOnly && (hasText || hasStrokes);
 
-  const handleSummarize = useCallback(async () => {
-    setIsSummaryOpen(true);
-    setSummary('');
-    setSummaryError('');
-    setCopyMessage('');
+  // Synchronize board text area HTML when transcribedText changes externally
+  useEffect(() => {
+    if (textAreaRef.current && !isFocusedRef.current) {
+      textAreaRef.current.innerHTML = formatStudyNotesHtml(cleanStudyNotes(transcribedText));
+    }
+  }, [transcribedText]);
 
-    const lessonText = pages.length
-      ? pages
-        .map((page, index) => {
-          const text = typeof page?.text === 'string' ? page.text.trim() : '';
-          return text ? `[Page ${index + 1}]\n${text}` : '';
-        })
-        .filter(Boolean)
-        .join('\n\n')
-      : transcribedText.trim();
+  const handleBoardFocus = useCallback(() => {
+    isFocusedRef.current = true;
+  }, []);
+
+  const handleBoardBlur = useCallback(() => {
+    isFocusedRef.current = false;
+    if (textAreaRef.current) {
+      const rawText = textAreaRef.current.innerText;
+      if (onTextChange) {
+        onTextChange(rawText);
+      }
+      textAreaRef.current.innerHTML = formatStudyNotesHtml(cleanStudyNotes(rawText));
+    }
+  }, [onTextChange]);
+
+  const handleBoardInput = useCallback(() => {
+    if (textAreaRef.current && onTextChange) {
+      onTextChange(textAreaRef.current.innerText);
+    }
+  }, [onTextChange]);
+
+  /* ---- AI Summarization ---- */
+  const handleSummarize = useCallback(async () => {
+    if (isSummaryLoading) return;
+    setSummaryError('');
+
+    const lessonText = textAreaRef.current
+      ? textAreaRef.current.innerText.trim()
+      : (typeof transcribedText === 'string' ? transcribedText.trim() : '');
 
     if (!lessonText) {
-      setSummaryError('There is no lesson text to summarize. Add spoken or typed text to the board first.');
+      const errMsg = 'There is no lesson text to summarize. Add spoken or typed text to the board first.';
+      setSummaryError(errMsg);
+      if (onShowToast) {
+        onShowToast({
+          type: 'warning',
+          title: 'Empty Board Content',
+          message: errMsg,
+          duration: 3500,
+        });
+      }
       return;
     }
 
@@ -96,27 +143,47 @@ export default function Blackboard({
         throw new Error('Gemini returned an empty summary. Please retry.');
       }
 
-      setSummary(result.summary.trim());
+      const formattedSummary = cleanStudyNotes(result.summary.trim());
+
+      // Replace old board content directly on the same green board
+      if (onReplaceBoardWithSummary) {
+        onReplaceBoardWithSummary(formattedSummary);
+      } else if (onTextChange) {
+        onTextChange(formattedSummary);
+      }
+
+      if (textAreaRef.current) {
+        textAreaRef.current.innerHTML = formatStudyNotesHtml(formattedSummary);
+      }
+
+      setSummaryError('');
+      if (onShowToast) {
+        onShowToast({
+          type: 'success',
+          title: 'Notes Summarized',
+          message: 'Board content replaced with exam-friendly study notes.',
+          duration: 3500,
+        });
+      }
     } catch (error) {
-      setSummaryError(
-        error instanceof TypeError
-          ? 'Could not connect to the summarization backend. Start the backend and check that it is running on port 3001.'
-          : error.message || 'The summary could not be generated. Please retry.'
-      );
+      const errMsg = error instanceof TypeError
+        ? 'Could not connect to the summarization backend. Start the backend and check that it is running on port 3001.'
+        : error.message || 'The summary could not be generated. Please retry.';
+      setSummaryError(errMsg);
+      if (onShowToast) {
+        onShowToast({
+          type: 'error',
+          title: 'Summarization Failed',
+          message: errMsg,
+          duration: 4500,
+        });
+      }
     } finally {
       setIsSummaryLoading(false);
     }
-  }, [pages, transcribedText]);
+  }, [transcribedText, onReplaceBoardWithSummary, onTextChange, onShowToast, isSummaryLoading]);
 
-  const handleCopySummary = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(summary);
-      setCopyMessage('Summary copied to clipboard.');
-    } catch {
-      setCopyMessage('Clipboard access is unavailable. Select and copy the summary text instead.');
-    }
-  }, [summary]);
-
+  /* ---- Fullscreen Maximize ---- */
   const handleToggleMaximize = useCallback(async () => {
     const boardWrapper = boardWrapperRef.current;
     if (!boardWrapper) return;
@@ -135,7 +202,7 @@ export default function Blackboard({
       try {
         await boardWrapper.requestFullscreen();
       } catch {
-        // Keep the CSS fullscreen fallback active if browser fullscreen is unavailable.
+        // Fallback to CSS maximized
       }
     }
   }, [isMaximized]);
@@ -153,7 +220,17 @@ export default function Blackboard({
 
   /* ---- Copy text handler ---- */
   const handleCopy = () => {
-    if (hasText) navigator.clipboard?.writeText(transcribedText);
+    const currentText = textAreaRef.current ? textAreaRef.current.innerText : transcribedText;
+    if (currentText && currentText.trim()) {
+      navigator.clipboard?.writeText(cleanStudyNotes(currentText));
+      if (onShowToast) {
+        onShowToast({
+          type: 'info',
+          message: 'Board text copied to clipboard.',
+          duration: 2000,
+        });
+      }
+    }
   };
 
   /* ---- Erase text & drawing handler ---- */
@@ -165,8 +242,21 @@ export default function Blackboard({
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
     setUserDrawn(false);
+    if (textAreaRef.current) {
+      textAreaRef.current.innerHTML = '';
+    }
     if (onCanvasChange) onCanvasChange('');
     if (onClear) onClear();
+  };
+
+  /* ---- Save Note handler ---- */
+  const handleSaveNoteClick = () => {
+    if (isReadOnly) return;
+    const currentText = textAreaRef.current?.innerText ?? transcribedText;
+    if (onTextChange) onTextChange(currentText);
+    if (onSaveNote) {
+      onSaveNote(currentText);
+    }
   };
 
   /* ---- Restore canvas data on page change ---- */
@@ -198,7 +288,6 @@ export default function Blackboard({
       const rect = parent.getBoundingClientRect();
       const dpr = window.devicePixelRatio || 1;
 
-      // Save previous content before resize if any
       let backup = null;
       if (canvas.width > 0 && canvas.height > 0) {
         backup = document.createElement('canvas');
@@ -216,7 +305,6 @@ export default function Blackboard({
       const ctx = canvas.getContext('2d');
       ctx.scale(dpr, dpr);
 
-      // Restore previous content
       if (backup) {
         ctx.drawImage(backup, 0, 0, rect.width, rect.height);
       }
@@ -324,7 +412,7 @@ export default function Blackboard({
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
           onPointerLeave={handlePointerUp}
-          style={{ pointerEvents: isReadOnly ? 'none' : 'auto' }}
+          style={{ pointerEvents: editMode && !isReadOnly ? 'auto' : 'none' }}
           aria-label="Stylus drawing canvas"
         />
 
@@ -480,12 +568,12 @@ export default function Blackboard({
               <span>Copy</span>
             </button>
 
-            {/* Save (Teacher Only) */}
+            {/* Save Note (Teacher Only) */}
             {!isReadOnly && (
               <button
                 id="board-save-btn"
                 className="board-tool-btn"
-                onClick={onSaveNote}
+                onClick={handleSaveNoteClick}
                 disabled={!hasStrokes && !hasText}
                 aria-label="Save board content as a note"
                 title="Save Note"
@@ -494,7 +582,7 @@ export default function Blackboard({
                   <path d="M13 13H3a1 1 0 01-1-1V4l3-2h7a1 1 0 011 1v10a1 1 0 01-1 1z" />
                   <path d="M5 13V9h6v4M10 2v4H6V2" />
                 </svg>
-                <span>Save</span>
+                <span>Save Note</span>
               </button>
             )}
 
@@ -539,19 +627,24 @@ export default function Blackboard({
               </span>
             </div>
 
+            {/* AI Summarization Button */}
             <button
               id="board-ai-summary-btn"
-              className="board-tool-btn board-summary-btn"
+              className={`board-tool-btn board-summary-btn ${isSummaryLoading ? 'board-summary-btn--loading' : ''}`}
               onClick={handleSummarize}
               disabled={isSummaryLoading}
-              aria-label="AI Summarization"
+              aria-label={isSummaryLoading ? 'Generating exam study notes' : 'AI Summarization'}
               title="AI Summarization"
             >
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" width="13" height="13" aria-hidden="true">
-                <path d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3M3.4 3.4l2.1 2.1m5 5 2.1 2.1m0-9.2-2.1 2.1m-5 5-2.1 2.1" />
-                <circle cx="8" cy="8" r="2.5" />
-              </svg>
-              <span>AI Summarization</span>
+              {isSummaryLoading ? (
+                <span className="board-summary-spinner" aria-hidden="true" />
+              ) : (
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" width="13" height="13" aria-hidden="true">
+                  <path d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3M3.4 3.4l2.1 2.1m5 5 2.1 2.1m0-9.2-2.1 2.1m-5 5-2.1 2.1" />
+                  <circle cx="8" cy="8" r="2.5" />
+                </svg>
+              )}
+              <span>{isSummaryLoading ? 'Summarizing…' : 'AI Summarization'}</span>
             </button>
 
             {/* Maximize / Minimize Board */}
@@ -573,17 +666,41 @@ export default function Blackboard({
           </div>
         </div>
 
+        {/* ── Summary Error Alert Banner (if summarization fails) ── */}
+        {summaryError && (
+          <div className="board-alert-banner board-alert-banner--error" role="alert">
+            <svg viewBox="0 0 16 16" fill="currentColor" width="14" height="14" aria-hidden="true">
+              <path fillRule="evenodd" d="M8 15A7 7 0 108 1a7 7 0 000 14zm.75-10.25a.75.75 0 00-1.5 0v4.5a.75.75 0 001.5 0v-4.5zm-.75 7.75a.875.875 0 100-1.75.875.875 0 000 1.75z" clipRule="evenodd" />
+            </svg>
+            <span className="board-alert-banner__text">{summaryError}</span>
+            <button
+              className="board-alert-banner__close"
+              onClick={() => setSummaryError('')}
+              aria-label="Dismiss error"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
         {/* ── Board Content ── */}
         <div className="board-content">
-          {hasText ? (
-            <p
-              className="board-text-area"
-              aria-live="polite"
-              aria-label="Board content"
-            >
-              {transcribedText}
-            </p>
-          ) : null}
+          <div
+            ref={textAreaRef}
+            id="board-text-area"
+            className="board-text-area"
+            contentEditable={!isReadOnly}
+            suppressContentEditableWarning
+            onFocus={handleBoardFocus}
+            onBlur={handleBoardBlur}
+            onInput={handleBoardInput}
+            role="textbox"
+            aria-multiline="true"
+            aria-label="Board content"
+            tabIndex={isReadOnly ? -1 : 0}
+            style={{ pointerEvents: editMode ? 'none' : 'auto' }}
+            data-placeholder={isReadOnly ? '' : 'Type text below, speak into the mic, or click AI Summarization…'}
+          />
         </div>
 
         {/* ── Status Bar ── */}
@@ -596,6 +713,8 @@ export default function Blackboard({
               ? 'Stylus Mode (Draw freely)'
               : isReadOnly
               ? 'Student View (Read-Only)'
+              : isSummaryLoading
+              ? 'Generating AI study notes…'
               : 'Ready'}
           </span>
           {totalPages > 1 && (
@@ -610,80 +729,6 @@ export default function Blackboard({
           )}
         </div>
       </div>
-
-      {isSummaryOpen && (
-        <div className="board-summary-backdrop" onClick={() => setIsSummaryOpen(false)}>
-          <section
-            className="board-summary-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="board-summary-title"
-            onClick={event => event.stopPropagation()}
-          >
-            <header className="board-summary-dialog__header">
-              <div>
-                <h2 id="board-summary-title">AI Summarization</h2>
-                <p>Exam-friendly study notes from all pages of this board.</p>
-              </div>
-              <button
-                className="board-summary-dialog__close"
-                onClick={() => setIsSummaryOpen(false)}
-                aria-label="Close summary"
-                title="Close"
-              >
-                ×
-              </button>
-            </header>
-
-            <div className="board-summary-dialog__body" aria-live="polite">
-              {isSummaryLoading ? (
-                <div className="board-summary-loading" role="status">
-                  <span className="board-summary-loading__spinner" aria-hidden="true" />
-                  <span>Gemini is organizing your study notes…</span>
-                </div>
-              ) : summary ? (
-                <div className="board-summary-text">{summary}</div>
-              ) : summaryError ? (
-                <p className="board-summary-error" role="alert">{summaryError}</p>
-              ) : null}
-            </div>
-
-            {copyMessage && <p className="board-summary-copy-message" role="status">{copyMessage}</p>}
-
-            <footer className="board-summary-dialog__footer">
-              {!isSummaryLoading && summary && (
-                <>
-                  <button className="btn btn--secondary btn--sm" onClick={handleCopySummary}>
-                    Copy Summary
-                  </button>
-                  {!isReadOnly && onSaveSummary && (
-                    <button
-                      className="btn btn--primary btn--sm"
-                      onClick={() => {
-                        onSaveSummary(summary);
-                        setIsSummaryOpen(false);
-                      }}
-                    >
-                      Save to Notes
-                    </button>
-                  )}
-                </>
-              )}
-              {!isSummaryLoading && summaryError && summaryError.startsWith('There is no lesson text') === false && (
-                <button className="btn btn--primary btn--sm" onClick={handleSummarize}>
-                  Retry
-                </button>
-              )}
-              <button
-                className="btn btn--ghost btn--sm"
-                onClick={() => setIsSummaryOpen(false)}
-              >
-                Close
-              </button>
-            </footer>
-          </section>
-        </div>
-      )}
     </div>
   );
 }
